@@ -2,6 +2,8 @@
 
 - `buscar_manual`: documentación del fabricante (colección `chunks_*`).
 - `buscar_historial`: casos de fallas resueltas (colección `historial_*`).
+- `buscar_web` (opcional, WEB_SEARCH=true): resultados de un buscador restringido a la
+  allowlist de dominios, vía el servidor MCP de `troubleshooting_agent.web`.
 
 Ambas filtran por el equipo identificado. Si el filtro por modelo deja sin
 resultados, `buscar_manual` reintenta solo con la clase y lo avisa. Si hay código de
@@ -16,7 +18,9 @@ por RRF (un fragmento que aparece arriba en cualquiera de las dos queda arriba).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 from troubleshooting_agent.agent.equipo import Equipo
 from troubleshooting_agent.retrieval.retriever import Retriever, rrf
@@ -93,6 +97,25 @@ def buscar_historial(retriever: Retriever | None, consulta: str, equipo: Equipo,
         return ResultadoBusqueda([], avisos=["No hay índice del historial de fallas: buscar_historial no devolvió nada."])
     filtros: Filtros = {"clase_equipo": equipo.clase_equipo} if equipo.clase_equipo else {}
     return ResultadoBusqueda(retriever.buscar(consulta, k, filtros or None), filtros)
+
+
+BuscadorWeb = Callable[[str], dict[str, Any]]  # consulta -> {"resultados": [...], "avisos": [...]}
+
+
+def buscar_web(buscador: BuscadorWeb | None, consulta: str, k: int) -> ResultadoBusqueda:
+    """Resultados web como fragmentos citables [web, W1]; el texto es el resumen del buscador."""
+    if buscador is None:
+        return ResultadoBusqueda([], avisos=["La búsqueda web está deshabilitada (WEB_SEARCH=false)."])
+    datos = buscador(consulta)
+    hits = [
+        Hit(score=1.0 / (i + 1), payload={
+            "chunk_id": f"web::{r['url']}", "web_id": f"W{i + 1}", "url": r["url"], "titulo": r.get("titulo", ""),
+            "texto": r.get("fragmento", ""), "dominio": r.get("dominio", ""),
+        })
+        for i, r in enumerate((datos.get("resultados") or [])[:k])
+    ]
+    return ResultadoBusqueda(hits, {"dominios": ", ".join(sorted({h.payload["dominio"] for h in hits}))} if hits else {},
+                             list(datos.get("avisos") or []))
 
 
 def unir_hits(previos: list[Hit], nuevos: list[Hit]) -> list[Hit]:

@@ -79,6 +79,9 @@ def imprimir_diagnostico(resultado: dict, mostrar_contexto: bool) -> None:
         for h in resultado.get("casos") or []:
             p = h.payload
             print(f"  {h.score:.3f}  [historial, caso {p['caso_id']}]  {p.get('sintoma', '')[:70]}")
+        for h in resultado.get("web") or []:
+            p = h.payload
+            print(f"  web    [web, {p['web_id']}]  {p.get('url', '')}")
     print("\n" + resultado.get("respuesta", ""))
     fuentes = resultado.get("fuentes") or []
     if fuentes:

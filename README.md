@@ -57,12 +57,14 @@ Variables de entorno (en `.env`):
 
 | Variable | Default | Descripción |
 |---|---|---|
-| `LLM_MODEL` | `qwen3.5:4b` | Modelo de Ollama. Se puede usar uno más grande si la GPU lo permite. |
+| `LLM_MODEL` | `qwen3.5:4b` | Modelo de Ollama. Opcional: `qwen3.5:9b` (ver Resultados; con 8 GB de VRAM, usar `EMBEDDING_DEVICE=cpu`). |
+| `EMBEDDING_DEVICE` | `auto` | `auto` (GPU si hay), `cuda` o `cpu`. |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | |
 | `USE_REAL_LLM` | `false` | `false` = provider simulado (sin Ollama). |
 | `EMBEDDING_MODEL` | `BAAI/bge-m3` | Debe ser el mismo al indexar y al consultar. |
 | `USE_QDRANT` | `true` | `false` = vector store en memoria. |
-| `WEB_SEARCH_ALLOWLIST` | `rockwellautomation.com` | Dominios habilitados para la búsqueda web. |
+| `WEB_SEARCH` | `false` | `true` = habilita la búsqueda web opcional (ver abajo). Con `false` nada sale de la máquina. |
+| `WEB_SEARCH_ALLOWLIST` | `rockwellautomation.com` | Dominios permitidos para la búsqueda web (separados por coma). |
 | `CORPUS` | `demo` | `demo` = solo documentos públicos; `completo` = todo lo que tenga `indexar: true`. |
 | `RETRIEVAL_MODE` | `hibrido` | `hibrido` (denso + BM25 con RRF), `denso` o `bm25`. |
 | `STATE_DB` | `artifacts/estado/checkpoints.sqlite` | Estado persistente de los diagnósticos (checkpointer de LangGraph). |
@@ -110,6 +112,7 @@ uv run python -m troubleshooting_agent.agent --pendientes   # diagnósticos paus
 uv run python -m troubleshooting_agent.agent --reanudar <thread_id>   # retomar uno (aunque sea en otra sesión)
 uv run python scripts/evaluar_retrieval.py                  # denso vs BM25 vs híbrido → artifacts/eval_retrieval.json
 uv run python scripts/evaluar_agente.py                     # agente de punta a punta + fidelidad → artifacts/eval_agente.json
+uv run python scripts/ficha_revision.py                     # fichas para revisar a mano el set de eval y el historial → artifacts/revision/
 uv run pytest                                               # tests (sin red, GPU ni Ollama)
 ```
 
@@ -143,17 +146,33 @@ uv run python -m troubleshooting_agent.agent --reanudar 576e71132ca1 --responsab
 
 Pedir un dato faltante es parte del comportamiento del agente; la **aprobación** es la intervención humana: nada se "ejecuta" (no se emite la OT) sin que un responsable apruebe. Las verificaciones de la propuesta cuya cita no se recuperó, o cuyos códigos / parámetros / valores no aparecen en la página citada, se descartan antes de mostrarla.
 
-El agente muestra su traza: qué equipo identificó y, en cada paso, qué acción decidió (`buscar_historial`, `buscar_manual`, `pedir_datos` o `responder`), quién la decidió (LLM, reglas o guarda) y por qué. Si falta un dato (por ejemplo, el modelo), pregunta en la terminal y continúa con la respuesta. En modo simulado decide con reglas. Ejemplos de corridas en [`artifacts/hito2_respuestas.md`](artifacts/hito2_respuestas.md).
+El agente muestra su traza: qué equipo identificó y, en cada paso, qué acción decidió (`buscar_historial`, `buscar_manual`, `pedir_datos` o `responder`; `buscar_web` si está habilitada), quién la decidió (LLM, reglas o guarda) y por qué. Si falta un dato (por ejemplo, el modelo), pregunta en la terminal y continúa con la respuesta. En modo simulado decide con reglas. Ejemplos de corridas en [`artifacts/hito2_respuestas.md`](artifacts/hito2_respuestas.md).
 
 Con `CORPUS=demo` el historial de fallas es **sintético** (`data/catalog/fallas_sinteticas.jsonl`, 24 casos sobre los equipos del corpus demo): no son eventos reales.
 
-> Opcionales no implementados: OCR (`--ocr`), DOCX/XLSX reales, búsqueda web restringida y lectura de planos.
+> Opcionales no implementados: OCR (`--ocr`), DOCX/XLSX reales y lectura de planos.
+
+### Búsqueda web (opcional, apagada por defecto)
+
+Con `WEB_SEARCH=true` el router tiene una acción más, `buscar_web`, como último recurso: solo después de consultar el manual y una vez por caso (el router de reglas nunca la elige). La tool vive en un **servidor MCP** propio (`troubleshooting_agent.web.servidor_mcp`, stdio) que el agente levanta como subproceso; también se puede conectar desde cualquier cliente MCP:
+
+```bash
+uv run python -m troubleshooting_agent.web.servidor_mcp     # servidor MCP stdio con la tool buscar_web
+```
+
+- Busca en DuckDuckGo (sin clave) con `site:<dominio>` por cada dominio de `WEB_SEARCH_ALLOWLIST` y **descarta toda URL de otro dominio**; el cliente vuelve a filtrar (no confía en el servidor).
+- Devuelve título, URL y el resumen del buscador; **no abre las páginas** (Rockwell rechaza clientes que no son navegadores).
+- **Qué sale de la máquina:** solo el texto de la consulta de búsqueda (modelo + código o síntoma), nunca documentos ni el historial.
+- En la respuesta, los resultados se citan `[web, W1]` en una sección aparte "Fuente web (no verificada)", con aviso al técnico. **No pueden respaldar una verificación de la propuesta de intervención** (se descartan al validarla).
+- Sin red, o si el buscador limita la consulta, la tool devuelve un aviso y el agente sigue con el manual y el historial.
 
 ## Estructura
 
 ```
 scripts/
   descargar_manuales_publicos.py
+  evaluar_retrieval.py, evaluar_agente.py
+  ficha_revision.py   fichas para revisar el set de evaluación y el historial sintético
 data/
   raw/          manuales originales (no versionado)
   catalog/      catálogo de documentos + historial de fallas
@@ -163,6 +182,7 @@ src/troubleshooting_agent/
   catalog.py    validación y herencia de metadatos
   ingest/       extracción, OCR, chunking
   retrieval/    embeddings, Qdrant, BM25, RRF, reranker
+  web/          búsqueda web restringida a una allowlist (servidor + cliente MCP), opcional
   agent/        grafo LangGraph, router, tools, identificación de equipo, citas,
                 fidelidad por afirmación, propuesta + orden de trabajo, estado (SQLite)
     skills/     skill de troubleshooting (procedimiento, seguridad, escalamiento)
@@ -184,7 +204,7 @@ artifacts/      reportes de evaluación; estado/ y ordenes/ (locales, no version
 - [x] Índice híbrido (BM25 + RRF) medido contra denso; re-ranker no incorporado (ver Resultados)
 - [x] Fidelidad por afirmación (chequeo léxico + juez LLM opcional)
 - [x] Evaluación: 20 preguntas con doc + página esperados (borrador, pendiente de revisión)
-- [ ] Búsqueda web restringida (opcional)
+- [x] Búsqueda web restringida a una allowlist, vía MCP (opcional, apagada por defecto)
 - [ ] OCR de escaneados y corpus completo (opcional)
 
 ## Resultados (corpus demo, 21/11)
@@ -223,11 +243,27 @@ Las dos últimas filas usan las consultas que escribió el router en una corrida
 
 **Corrección de citas corridas:** si una afirmación no está respaldada por la página que cita pero todos sus términos clave (≥ 2: códigos, parámetros, valores) están en otra fuente recuperada, la cita se reemplaza y se avisa al técnico (`↻ cita corregida`). Es conservadora: corrigió 2 a 4 afirmaciones por corrida (p. ej. un `doc_id` deformado `rok-70-pm001-en` → `rok-750-pm001-en`, p. 317); no cambia el panorama general, pero evita que una cita mal copiada invalide un dato correcto.
 
+**Modelo grande opcional: qwen3.5:9b vs. 4B** (`LLM_MODEL=qwen3.5:9b EMBEDDING_DEVICE=cpu`; dos corridas, la segunda en `artifacts/eval_agente_9b.json`). Con contexto 8192 el 9B ocupa 6,7 GB y entra entero en la GPU, pero no junto con BGE-M3 (~1,5 GB): los embeddings de la consulta van en CPU (son textos cortos). El juez de fidelidad es el mismo modelo que responde, así que la tasa de respaldo de cada fila la mide un juez distinto; las citas inválidas y las verificaciones descartadas no dependen del juez.
+
+| Métrica | 4B (3 corridas) | 9B corrida 1 | 9B corrida 2 |
+|---|---|---|---|
+| La evidencia recuperada incluye la página esperada | 80–90 % | 85 % | 85 % |
+| La respuesta cita la página esperada | 65–80 % | 85 % | 85 % |
+| Afirmaciones con cita respaldadas | 67–80 % | 76 % (184/243) | 77 % (192/248) |
+| Afirmaciones que citan una página no recuperada | 12–27 | 1 | 0 |
+| Respuestas con al menos una cita inválida | 4–8 / 20 | 1 / 20 | 0 / 20 |
+| Verificaciones de la propuesta descartadas (sin respaldo) | 9–16 | 1 | 2 |
+| Tiempo medio por consulta | 39–41 s | 62 s | 63 s |
+| VRAM pico | 5,4 GB (con BGE-M3 en GPU) | 6,7 GB | 6,7 GB |
+
+Lectura: el 9B **casi no inventa citas** (de 12–27 citas a páginas no recuperadas a 0–1) y la propuesta que llega a aprobación pierde muchas menos verificaciones; la tasa de afirmaciones respaldadas queda dentro del rango del 4B (cerca de 1 de cada 4 frases sigue teniendo datos que no están en la página citada). Cuesta ~50 % más de tiempo. El 4B sigue siendo el default porque corre en hardware más modesto.
+
 ## Limitaciones
 
 - El agente asiste el diagnóstico; no reemplaza los procedimientos de seguridad ni el criterio del técnico.
-- El modelo por defecto (4B) produce afirmaciones no respaldadas (20–33 % según el juez y la corrida): el chequeo de fidelidad las marca y corrige solo las citas corridas; no reescribe el contenido. Un modelo más grande (`LLM_MODEL`) debería mejorar esto si la GPU lo permite.
+- El modelo por defecto (4B) produce afirmaciones no respaldadas (20–33 % según el juez y la corrida): el chequeo de fidelidad las marca y corrige solo las citas corridas; no reescribe el contenido. El 9B elimina casi todas las citas inventadas pero no baja la tasa de afirmaciones sin respaldo (ver Resultados).
 - El chequeo léxico solo detecta términos clave inventados (códigos, parámetros, valores); las frases sin esos términos necesitan el juez LLM (`FIDELIDAD_LLM=true`), que suma latencia.
 - Qdrant local no admite dos procesos a la vez: no se puede correr el agente mientras corre la evaluación (el agente lo avisa).
 - El set de evaluación y el historial sintético son borradores: falta la revisión de un técnico.
+- Búsqueda web: DuckDuckGo limita a los clientes automáticos (en las pruebas respondió con su página anti-bot y sin resultados); cuando pasa, la tool lo avisa y el agente sigue sin web. Los resultados son resúmenes del buscador, no el contenido verificado de la página.
 - La calidad depende de la cobertura del corpus: hoy faltan, por ejemplo, el manual del VDF WEG CFW900 y el del controlador Lufkin SAM.

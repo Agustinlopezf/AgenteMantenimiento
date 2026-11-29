@@ -71,11 +71,11 @@ def resolver_archivos(doc: Doc, raw_dir: Path) -> list[tuple[Path, int]]:
 
 
 def seccion_de_pagina(doc: Doc, pagina: int) -> dict[str, Any] | None:
-    for seccion in doc.get("secciones") or []:
-        ini, fin = seccion["paginas"]
-        if ini <= pagina <= fin:
-            return seccion
-    return None
+    """Sección que contiene la página. Con secciones anidadas gana la más corta (la más
+    específica); con el mismo rango, la primera del catálogo."""
+    candidatas = [s for s in doc.get("secciones") or []
+                  if s.get("paginas") and s["paginas"][0] <= pagina <= s["paginas"][1]]
+    return min(candidatas, key=lambda s: s["paginas"][1] - s["paginas"][0], default=None)
 
 
 def metadata_para_pagina(doc: Doc, pagina: int) -> dict[str, Any]:
@@ -137,7 +137,7 @@ def validar_catalogo(catalog: dict[str, Any], raw_dir: Path | None = None, catal
     Errores: el catálogo es inconsistente (valores fuera de la taxonomía, doc_id repetido,
     rangos de páginas imposibles, referencias rotas, falta un archivo `publico` indexable).
     Avisos: cosas a revisar que no impiden indexar (archivos no públicos ausentes, secciones
-    sin rango o solapadas, sha256 distinto al catalogado).
+    sin rango, solapadas o con el mismo rango, sha256 distinto al catalogado).
     """
     errores: list[str] = []
     avisos: list[str] = []
@@ -209,11 +209,18 @@ def validar_catalogo(catalog: dict[str, Any], raw_dir: Path | None = None, catal
             if total and pags[1] > total:
                 errores.append(f"{doc_id}{donde}: termina en p. {pags[1]} pero el documento tiene {total}")
             rangos.append((pags[0], pags[1], titulo))
-        rangos.sort()
-        for (a0, a1, ta), (b0, b1, tb) in zip(rangos, rangos[1:]):
-            if b0 <= a1:
-                avisos.append(f"{doc_id}: secciones solapadas {ta!r} [{a0}, {a1}] y {tb!r} [{b0}, {b1}] "
-                              f"(en las páginas comunes gana la primera del catálogo)")
+        # una sección dentro de otra es válida (gana la interna); se avisa el mismo rango
+        # repetido y el solape parcial, que suelen ser errores de carga
+        for i, (a0, a1, ta) in enumerate(rangos):
+            for b0, b1, tb in rangos[i + 1:]:
+                if b0 > a1 or a0 > b1:
+                    continue
+                if (a0, a1) == (b0, b1):
+                    avisos.append(f"{doc_id}: secciones {ta!r} y {tb!r} con el mismo rango [{a0}, {a1}] "
+                                  f"(gana la primera del catálogo)")
+                elif not (a0 <= b0 and b1 <= a1) and not (b0 <= a0 and a1 <= b1):
+                    avisos.append(f"{doc_id}: secciones solapadas {ta!r} [{a0}, {a1}] y {tb!r} [{b0}, {b1}] "
+                                  f"(en las páginas comunes gana la más corta)")
 
         # archivos
         if not doc.get("indexar"):

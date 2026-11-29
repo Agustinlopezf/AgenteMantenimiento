@@ -7,6 +7,7 @@ from troubleshooting_agent.catalog import (
     main,
     metadata_para_pagina,
     resolver_archivos,
+    seccion_de_pagina,
     validar_catalogo,
     validar_registros,
 )
@@ -135,8 +136,27 @@ def test_validar_catalogo_detecta_errores(mini_catalogo, raw_dir):
                      "relacionado 'no-existe'", "documento publico sin fuente_publica.url",
                      "demo-faltante: falta el archivo"]:
         assert esperado in texto, esperado
-    assert any("secciones solapadas" in a for a in avisos)
+    assert any("con el mismo rango [1, 1]" in a for a in avisos)
     assert any("indexar=false sin motivo_exclusion" in a for a in avisos)
+
+
+def test_seccion_anidada_gana_la_interna():
+    doc = {"secciones": [{"titulo": "Cap. 3", "paginas": [35, 64]}, {"titulo": "3.4 Fallas", "paginas": [47, 49]}]}
+    assert seccion_de_pagina(doc, 48)["titulo"] == "3.4 Fallas"
+    assert seccion_de_pagina(doc, 40)["titulo"] == "Cap. 3"
+    assert seccion_de_pagina(doc, 70) is None
+    assert seccion_de_pagina({"secciones": [{"titulo": "sin rango", "paginas": None}]}, 1) is None
+
+
+def test_validar_solo_avisa_solapes_parciales(mini_catalogo):
+    cat = copy.deepcopy(mini_catalogo)
+    pub = cat["documentos"][0]
+    pub["secciones"] = [{"titulo": "A", "paginas": [1, 10], "tipo_contenido": "general"},
+                        {"titulo": "A.1", "paginas": [3, 4], "tipo_contenido": "general"},
+                        {"titulo": "B", "paginas": [9, 12], "tipo_contenido": "general"}]
+    _, avisos = validar_catalogo(cat)
+    solapes = [a for a in avisos if "solapadas" in a]
+    assert solapes == ["demo-publico: secciones solapadas 'A' [1, 10] y 'B' [9, 12] (en las páginas comunes gana la más corta)"]
 
 
 def test_validar_registros_historial():

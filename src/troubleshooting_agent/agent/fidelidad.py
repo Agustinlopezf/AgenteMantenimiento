@@ -29,7 +29,7 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from troubleshooting_agent.agent.citas import Cita, CitaAny, CitaCaso, extraer_citas
+from troubleshooting_agent.agent.citas import Cita, CitaAny, clave_de_hit, extraer_citas
 from troubleshooting_agent.retrieval.store import Hit
 
 _CORCHETES = re.compile(r"\[[^\[\]]*\]")
@@ -116,9 +116,7 @@ def _aparece(termino: str, texto_norm: str) -> bool:
     return t in texto_norm
 
 
-def _clave(hit: Hit) -> CitaAny:
-    p = hit.payload
-    return CitaCaso(str(p["caso_id"])) if "caso_id" in p else Cita(p["doc_id"], p["pagina_inicio"])
+_clave = clave_de_hit
 
 
 def _texto_fuente(hit: Hit) -> str:
