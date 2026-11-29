@@ -65,6 +65,7 @@ Variables de entorno (en `.env`):
 | `USE_QDRANT` | `true` | `false` = vector store en memoria. |
 | `WEB_SEARCH` | `false` | `true` = habilita la búsqueda web opcional (ver abajo). Con `false` nada sale de la máquina. |
 | `WEB_SEARCH_ALLOWLIST` | `rockwellautomation.com` | Dominios permitidos para la búsqueda web (separados por coma). |
+| `BRAVE_API_KEY` | (vacía) | Clave de la API de Brave Search para la búsqueda web. Sin clave se usa DuckDuckGo. |
 | `CORPUS` | `demo` | `demo` = solo documentos públicos; `completo` = todo lo que tenga `indexar: true`. |
 | `RETRIEVAL_MODE` | `hibrido` | `hibrido` (denso + BM25 con RRF), `denso` o `bm25`. |
 | `STATE_DB` | `artifacts/estado/checkpoints.sqlite` | Estado persistente de los diagnósticos (checkpointer de LangGraph). |
@@ -160,7 +161,8 @@ Con `WEB_SEARCH=true` el router tiene una acción más, `buscar_web`, como últi
 uv run python -m troubleshooting_agent.web.servidor_mcp     # servidor MCP stdio con la tool buscar_web
 ```
 
-- Busca en DuckDuckGo (sin clave) con `site:<dominio>` por cada dominio de `WEB_SEARCH_ALLOWLIST` y **descarta toda URL de otro dominio**; el cliente vuelve a filtrar (no confía en el servidor).
+- Busca con `site:<dominio>` por cada dominio de `WEB_SEARCH_ALLOWLIST` y **descarta toda URL de otro dominio**; el cliente vuelve a filtrar (no confía en el servidor).
+- Buscador: la **API de Brave Search** si está definida `BRAVE_API_KEY` (se saca en https://api-dashboard.search.brave.com y va en `.env`, nunca en el repo); sin clave, DuckDuckGo, que en la práctica bloquea las consultas automáticas.
 - Devuelve título, URL y el resumen del buscador; **no abre las páginas** (Rockwell rechaza clientes que no son navegadores).
 - **Qué sale de la máquina:** solo el texto de la consulta de búsqueda (modelo + código o síntoma), nunca documentos ni el historial.
 - En la respuesta, los resultados se citan `[web, W1]` en una sección aparte "Fuente web (no verificada)", con aviso al técnico. **No pueden respaldar una verificación de la propuesta de intervención** (se descartan al validarla).
@@ -265,5 +267,5 @@ Lectura: el 9B **casi no inventa citas** (de 12–27 citas a páginas no recuper
 - El chequeo léxico solo detecta términos clave inventados (códigos, parámetros, valores); las frases sin esos términos necesitan el juez LLM (`FIDELIDAD_LLM=true`), que suma latencia.
 - Qdrant local no admite dos procesos a la vez: no se puede correr el agente mientras corre la evaluación (el agente lo avisa).
 - El set de evaluación y el historial sintético son borradores: falta la revisión de un técnico.
-- Búsqueda web: DuckDuckGo limita a los clientes automáticos (en las pruebas respondió con su página anti-bot y sin resultados); cuando pasa, la tool lo avisa y el agente sigue sin web. Los resultados son resúmenes del buscador, no el contenido verificado de la página.
+- Búsqueda web: sin `BRAVE_API_KEY` se usa DuckDuckGo, que limita a los clientes automáticos (en las pruebas respondió con su página anti-bot y sin resultados); cuando pasa, la tool lo avisa y el agente sigue sin web. Con la API de Brave el límite es el del plan contratado. Los resultados son resúmenes del buscador, no el contenido verificado de la página.
 - La calidad depende de la cobertura del corpus: hoy faltan, por ejemplo, el manual del VDF WEG CFW900 y el del controlador Lufkin SAM.
