@@ -33,6 +33,7 @@ class Settings:
     embedding_model: str
     use_qdrant: bool
     corpus: str
+    web_search: bool
     web_search_allowlist: tuple[str, ...]
     data_dir: Path
     chunk_size: int
@@ -109,6 +110,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
         embedding_model=env("EMBEDDING_MODEL", "BAAI/bge-m3"),
         use_qdrant=_bool(env("USE_QDRANT", "true")),
         corpus=corpus,
+        web_search=_bool(env("WEB_SEARCH", "false")),
         web_search_allowlist=allowlist,
         data_dir=_ruta(env("DATA_DIR", "data")),
         chunk_size=chunk_size,
