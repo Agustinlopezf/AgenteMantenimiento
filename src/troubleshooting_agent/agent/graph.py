@@ -428,8 +428,11 @@ def crear_buscador_web(settings: Settings) -> tuple[BuscadorWeb | None, list[str
         return None, []
     from troubleshooting_agent.web.cliente import ClienteWebMCP
 
+    from troubleshooting_agent.web.busqueda import elegir_backend
+
     cliente = ClienteWebMCP(settings.web_search_allowlist)
-    aviso = (f"Búsqueda web habilitada (MCP), solo en: {', '.join(settings.web_search_allowlist)}. "
+    _, buscador = elegir_backend(settings.brave_api_key)
+    aviso = (f"Búsqueda web habilitada (MCP, {buscador}), solo en: {', '.join(settings.web_search_allowlist)}. "
              "La consulta de búsqueda sale de la máquina.")
     return cliente.buscar, [aviso]
 

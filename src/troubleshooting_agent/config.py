@@ -6,7 +6,7 @@ Las variables ya definidas en el entorno tienen prioridad sobre el `.env`.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -48,6 +48,7 @@ class Settings:
     state_db: Path
     ordenes_dir: Path
     fidelidad_llm: bool
+    brave_api_key: str | None = field(default=None, repr=False)  # nunca se imprime
 
     @property
     def raw_dir(self) -> Path:
@@ -125,4 +126,5 @@ def load_settings(env_file: Path | None = None) -> Settings:
         state_db=_ruta(env("STATE_DB", "artifacts/estado/checkpoints.sqlite")),
         ordenes_dir=_ruta(env("ORDENES_DIR", "artifacts/ordenes")),
         fidelidad_llm=_bool(env("FIDELIDAD_LLM", "false")),
+        brave_api_key=(env("BRAVE_API_KEY") or "").strip() or None,
     )

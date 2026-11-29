@@ -159,3 +159,56 @@ def test_grafo_sin_buscador_igual_que_antes(tmp_path):
     r = iniciar(grafo, PREGUNTA, "t-sin-web")
     assert not r.get("web")
     assert "RESULTADO WEB" not in llm.system_respuesta
+
+
+# --- Backend Brave Search (sin red: transporte httpx falso) ---
+
+import httpx  # noqa: E402
+
+from troubleshooting_agent.web.busqueda import BRAVE_URL, crear_backend_brave, elegir_backend  # noqa: E402
+
+RESPUESTA_BRAVE = {"web": {"results": [
+    {"title": "PowerFlex 525 <strong>fault</strong> codes", "url": "https://www.rockwellautomation.com/kb/525",
+     "description": "F004 <strong>UnderVoltage</strong> &amp; bus"},
+    {"title": "Afuera", "url": "https://foro.example.com/525", "description": "x"},
+]}}
+
+
+def _cliente_brave(status=200, cuerpo=RESPUESTA_BRAVE):
+    pedidos = []
+
+    def handler(request):
+        pedidos.append(request)
+        return httpx.Response(status, json=cuerpo)
+
+    return httpx.Client(transport=httpx.MockTransport(handler)), pedidos
+
+
+def test_brave_arma_pedido_y_limpia_html():
+    cliente, pedidos = _cliente_brave()
+    r = buscar_en_allowlist("PowerFlex 525 F004", ALLOW, 5, crear_backend_brave("clave-test", cliente))
+    pedido = pedidos[0]
+    assert str(pedido.url).startswith(BRAVE_URL)
+    assert pedido.url.params["q"] == "PowerFlex 525 F004 site:rockwellautomation.com"
+    assert pedido.url.params["count"] == "5"
+    assert pedido.headers["X-Subscription-Token"] == "clave-test"
+    assert r["resultados"] == [{"titulo": "PowerFlex 525 fault codes", "url": "https://www.rockwellautomation.com/kb/525",
+                                "fragmento": "F004 UnderVoltage & bus", "dominio": "rockwellautomation.com"}]
+
+
+def test_brave_clave_invalida_y_limite_son_avisos():
+    for status, texto in ((401, "BRAVE_API_KEY"), (429, "límite")):
+        cliente, _ = _cliente_brave(status, {"error": "x"})
+        r = buscar_en_allowlist("PowerFlex", ALLOW, 5, crear_backend_brave("mala", cliente))
+        assert r["resultados"] == []
+        assert texto in r["avisos"][0]
+        assert "mala" not in r["avisos"][0]  # la clave nunca aparece en los avisos
+
+
+def test_elegir_backend_y_clave_fuera_del_repr(monkeypatch):
+    assert elegir_backend(None)[1] == "DuckDuckGo"
+    assert elegir_backend("k")[1] == "Brave Search API"
+    monkeypatch.setenv("BRAVE_API_KEY", "secreta-123")
+    s = load_settings()
+    assert s.brave_api_key == "secreta-123"
+    assert "secreta-123" not in repr(s)

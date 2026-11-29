@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from typing import Any
 
@@ -30,7 +31,10 @@ class ClienteWebMCP:
             return self._servidor
         from mcp import StdioServerParameters
 
-        return StdioServerParameters(command=sys.executable, args=["-m", "troubleshooting_agent.web.servidor_mcp"])
+        # El SDK de MCP solo pasa al subproceso unas pocas variables (HOME, PATH...); se pasa el
+        # entorno completo para que el servidor vea WEB_SEARCH_ALLOWLIST y BRAVE_API_KEY exportadas.
+        return StdioServerParameters(command=sys.executable, args=["-m", "troubleshooting_agent.web.servidor_mcp"],
+                                     env=dict(os.environ))
 
     async def _llamar(self, consulta: str, max_resultados: int) -> dict[str, Any]:
         from mcp import Client

@@ -14,7 +14,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 
 from troubleshooting_agent.config import load_settings
-from troubleshooting_agent.web.busqueda import Backend, buscar_en_allowlist
+from troubleshooting_agent.web.busqueda import Backend, buscar_en_allowlist, elegir_backend
 
 MAX_RESULTADOS = 10
 
@@ -37,7 +37,9 @@ def crear_servidor(allowlist: list[str] | tuple[str, ...], backend: Backend | No
 def main() -> None:
     for nombre in ("ddgs", "primp", "httpx"):
         logging.getLogger(nombre).setLevel(logging.WARNING)
-    crear_servidor(load_settings().web_search_allowlist).run("stdio")
+    settings = load_settings()
+    backend, _ = elegir_backend(settings.brave_api_key)
+    crear_servidor(settings.web_search_allowlist, backend).run("stdio")
 
 
 if __name__ == "__main__":
