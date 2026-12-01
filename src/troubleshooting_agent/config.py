@@ -49,6 +49,8 @@ class Settings:
     ordenes_dir: Path
     fidelidad_llm: bool
     brave_api_key: str | None = field(default=None, repr=False)  # nunca se imprime
+    reranker: str | None = None  # modelo cross-encoder; None = sin re-ranker
+    reranker_candidatos: int = 20
 
     @property
     def raw_dir(self) -> Path:
@@ -127,4 +129,6 @@ def load_settings(env_file: Path | None = None) -> Settings:
         ordenes_dir=_ruta(env("ORDENES_DIR", "artifacts/ordenes")),
         fidelidad_llm=_bool(env("FIDELIDAD_LLM", "false")),
         brave_api_key=(env("BRAVE_API_KEY") or "").strip() or None,
+        reranker=(env("RERANKER") or "").strip() or None,
+        reranker_candidatos=int(env("RERANKER_CANDIDATOS", "20")),
     )
