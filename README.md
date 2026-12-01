@@ -63,6 +63,7 @@ Variables de entorno (en `.env`):
 | `USE_REAL_LLM` | `false` | `false` = provider simulado (sin Ollama). |
 | `EMBEDDING_MODEL` | `BAAI/bge-m3` | Debe ser el mismo al indexar y al consultar. |
 | `USE_QDRANT` | `true` | `false` = vector store en memoria. |
+| `RERANKER` | (vacío) | Cross-encoder opcional para reordenar los fragmentos de manuales (ej. `BAAI/bge-reranker-v2-m3`). Medido: en este corpus empeora (ver Resultados). `RERANKER_CANDIDATOS` (20) = cuántos reordena. |
 | `WEB_SEARCH` | `false` | `true` = habilita la búsqueda web opcional (ver abajo). Con `false` nada sale de la máquina. |
 | `WEB_SEARCH_ALLOWLIST` | `rockwellautomation.com` | Dominios permitidos para la búsqueda web (separados por coma). |
 | `BRAVE_API_KEY` | (vacía) | Clave de la API de Brave Search para la búsqueda web. Sin clave se usa DuckDuckGo. |
@@ -183,7 +184,7 @@ data/
 src/troubleshooting_agent/
   catalog.py    validación y herencia de metadatos
   ingest/       extracción, OCR, chunking
-  retrieval/    embeddings, Qdrant, BM25, RRF, reranker
+  retrieval/    embeddings, Qdrant, BM25, RRF, re-ranker opcional
   web/          búsqueda web restringida a una allowlist (servidor + cliente MCP), opcional
   agent/        grafo LangGraph, router, tools, identificación de equipo, citas,
                 fidelidad por afirmación, propuesta + orden de trabajo, estado (SQLite)
@@ -224,7 +225,14 @@ Set de evaluación: 20 preguntas de troubleshooting sobre los manuales públicos
 | con la consulta reescrita por el router | 0.50 | 0.80 | 0.90 | 0.65 |
 | **router + pregunta original (RRF)** (lo que hace el agente) | 0.50 | 0.80 | **0.95** | 0.66 |
 
-El filtro por metadatos del catálogo es lo que más mueve la aguja (las tablas de códigos de falla quedaban enterradas entre cientos de páginas que mencionan "OverVoltage"); BM25 aporta en códigos y nombres exactos. **Re-ranker: no se incorporó.** Con el híbrido + fallas, 16 de 20 preguntas tienen la página esperada en el top 3; un cross-encoder (bge-reranker-v2-m3, ~2 GB) sumado al LLM y a BGE-M3 excede los 8 GB de VRAM, y los fallos restantes son de cobertura (síntoma en español contra una tabla en inglés) más que de orden.
+El filtro por metadatos del catálogo es lo que más mueve la aguja (las tablas de códigos de falla quedaban enterradas entre cientos de páginas que mencionan "OverVoltage"); BM25 aporta en códigos y nombres exactos. **Re-ranker: medido, no se activa por defecto.** Se probó un cross-encoder (`BAAI/bge-reranker-v2-m3`, fp16, reordenando 20 candidatos del híbrido + fallas; `scripts/evaluar_retrieval.py --reranker ...` → `artifacts/eval_reranker.json`):
+
+| Variante | hit@1 | hit@3 | hit@10 | MRR@10 | ms por búsqueda |
+|---|---|---|---|---|---|
+| híbrido + fallas (default) | **0.60** | **0.80** | **0.95** | **0.72** | ~105 |
+| híbrido + fallas + re-ranker | 0.40 | 0.50 | 0.90 | 0.51 | ~320 |
+
+Entra en VRAM (embeddings + re-ranker: 2,3 GB de pico medidos; sumado al LLM de 4B se estima ~6,5 GB, no se midió en simultáneo), pero **empeora el orden**: prefiere páginas en el mismo idioma que la pregunta y con texto corrido (por ejemplo, una página general del manual en español) y baja las tablas de códigos en inglés, donde el código es un número en una celda; justo las páginas que responden (E-02, E-07, E-13). BM25 y la prioridad a las secciones de fallas ya resuelven ese caso. Queda disponible como opción (`RERANKER`) para otros corpus.
 
 Las dos últimas filas usan las consultas que escribió el router en una corrida del agente (temperatura 0, `--consultas-router`), así la comparación no depende del ruido del LLM. **La reescritura del router recupera peor que la pregunta del técnico** (MRR 0.65 vs. 0.72): agrega términos en inglés que a veces ayudan (E-11, E-12) y a veces desvían (E-17, E-20). Por eso `buscar_manual` busca con las dos y las fusiona por RRF: recupera el hit@10 (0.95) sin perder los casos donde el router ayuda. Darle más peso a la pregunta original sube el MRR a 0.70, pero con 20 preguntas sin revisar no se ajustaron pesos.
 

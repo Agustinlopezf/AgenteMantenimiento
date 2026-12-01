@@ -411,6 +411,13 @@ def crear_retriever(settings: Settings) -> tuple[Retriever | None, Retriever | N
     # Qdrant local bloquea la carpeta: reusar el store ya abierto, no abrir otro cliente.
     modo = settings.retrieval_mode
     manual, avisos = _abrir_retriever(store, "chunks", embedder, modo)
+    if manual is not None and settings.reranker:
+        from troubleshooting_agent.retrieval.reranker import CrossEncoderReranker, RetrieverConReranker
+
+        manual = RetrieverConReranker(manual, CrossEncoderReranker(settings.reranker, settings.embedding_device),
+                                      settings.reranker_candidatos)
+        avisos.append(f"Re-ranker activo en manuales: {settings.reranker} "
+                      f"(reordena {settings.reranker_candidatos} candidatos).")
     historial, avisos_h = _abrir_retriever(abrir_store(settings, coleccion="historial"), "historial", embedder, modo)
     return manual, historial, avisos + avisos_h
 
