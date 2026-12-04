@@ -19,6 +19,7 @@ TIPOS_ESTADO = [
     ("troubleshooting_agent.retrieval.store", "Hit"),
     ("troubleshooting_agent.agent.citas", "Cita"),
     ("troubleshooting_agent.agent.citas", "CitaCaso"),
+    ("troubleshooting_agent.agent.citas", "CitaWeb"),
 ]
 
 

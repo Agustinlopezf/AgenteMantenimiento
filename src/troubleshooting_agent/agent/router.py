@@ -3,6 +3,9 @@
 El LLM elige entre `buscar_manual`, `buscar_historial`, `pedir_datos` y `responder`
 con salida JSON validada. Unas guardas acotan el loop. Si el LLM es simulado o
 devuelve algo inválido, decide un router de reglas determinístico.
+
+Con WEB_SEARCH=true se agrega `buscar_web` (una vez por caso y solo después de consultar
+el manual). El router de reglas nunca la elige: es un último recurso del LLM.
 """
 
 from __future__ import annotations
@@ -16,6 +19,8 @@ from troubleshooting_agent.agent.skills import seccion
 
 ACCIONES = ("buscar_manual", "buscar_historial", "pedir_datos", "responder")
 TOOLS = ("buscar_manual", "buscar_historial")
+BUSCAR_WEB = "buscar_web"
+TODAS = (*ACCIONES, BUSCAR_WEB)  # nodos del grafo
 MAX_PASOS = 4  # búsquedas + pedidos de datos antes de forzar la respuesta
 MAX_PEDIDOS = 2
 
@@ -59,6 +64,11 @@ class Contexto:
     consultas: list[dict[str, Any]]  # [{accion, consulta, resumen, n}]
     pedidos: int
     clases_en_corpus: list[str]
+    web: bool = False  # búsqueda web habilitada (WEB_SEARCH=true)
+
+    @property
+    def acciones(self) -> tuple[str, ...]:
+        return (*ACCIONES, BUSCAR_WEB) if self.web else ACCIONES
 
     @property
     def pasos(self) -> int:
@@ -121,8 +131,16 @@ figura en el manual (los manuales Rockwell están en inglés), además de los t�
 Procedimiento a seguir:
 {procedimiento}
 
-Reglas: no repitas una búsqueda ya hecha con la misma consulta; no pidas datos que el técnico \
+{web}Reglas: no repitas una búsqueda ya hecha con la misma consulta; no pidas datos que el técnico \
 ya dio; "motivo" en una oración en español.
+"""
+
+
+_ACCION_WEB = """\
+Acción extra (último recurso): buscar_web: buscar en el sitio web del fabricante (dominios \
+permitidos). Solo si ya buscaste en el manual y no encontraste lo que se pide. Devuelve \
+resúmenes no verificados. "consulta" = modelo + código o síntoma, en inglés.
+
 """
 
 
@@ -137,17 +155,21 @@ def _mensaje_router(ctx: Contexto) -> str:
         f"CLASES CON MANUALES INDEXADOS: {', '.join(ctx.clases_en_corpus) or 'ninguna'}\n"
         f"ACCIONES YA HECHAS:\n{hechas}\n"
         f"FUENTES SIN CONSULTAR: {', '.join(t for t in TOOLS if not ctx.ya_hecho(t)) or 'ninguna'}\n"
-        f"PEDIDOS DE DATOS: {ctx.pedidos}/{MAX_PEDIDOS} · PASO {ctx.pasos + 1}/{MAX_PASOS}\n\n"
+        + (f"BÚSQUEDA WEB: {'ya hecha' if ctx.ya_hecho(BUSCAR_WEB) else 'disponible (una vez)'}\n" if ctx.web else "")
+        + f"PEDIDOS DE DATOS: {ctx.pedidos}/{MAX_PEDIDOS} · PASO {ctx.pasos + 1}/{MAX_PASOS}\n\n"
         "¿Próxima acción?"
     )
 
 
 def decidir_llm(llm: LLM, ctx: Contexto) -> Decision:
     """Lanza ValueError si la salida no es una decisión válida."""
-    system = SYSTEM_ROUTER.format(procedimiento=seccion("troubleshooting", "procedimiento"))
-    datos = llm.generar_json(system, _mensaje_router(ctx), SCHEMA_DECISION)
+    system = SYSTEM_ROUTER.format(procedimiento=seccion("troubleshooting", "procedimiento"),
+                                  web=_ACCION_WEB if ctx.web else "")
+    schema = {**SCHEMA_DECISION, "properties": {**SCHEMA_DECISION["properties"],
+                                                "accion": {"type": "string", "enum": list(ctx.acciones)}}}
+    datos = llm.generar_json(system, _mensaje_router(ctx), schema)
     accion = str(datos.get("accion", "")).strip()
-    if accion not in ACCIONES:
+    if accion not in ctx.acciones:
         raise ValueError(f"acción inválida: {accion!r}")
     return Decision(
         accion=accion,
@@ -173,6 +195,15 @@ def aplicar_guardas(d: Decision, ctx: Contexto) -> Decision:
     if ctx.pasos >= MAX_PASOS and d.accion != "responder":
         return Decision("responder", f"Se alcanzó el máximo de {MAX_PASOS} pasos.", origen="guarda",
                         notas=[f"{d.accion} descartada: límite de pasos"])
+    if d.accion == BUSCAR_WEB:
+        if not ctx.web:
+            return reemplazar("búsqueda web deshabilitada")
+        if ctx.ya_hecho(BUSCAR_WEB):
+            return reemplazar("ya se buscó en la web")
+        if not ctx.ya_hecho("buscar_manual"):
+            return reemplazar("antes de la web hay que consultar el manual")
+        if not d.consulta:
+            d.consulta = consulta_por_defecto(ctx)
     if d.accion in TOOLS:
         if not d.consulta:
             d.consulta = consulta_por_defecto(ctx)

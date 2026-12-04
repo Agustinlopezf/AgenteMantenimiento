@@ -44,6 +44,8 @@ artifacts/*.db
 # Estado de diagnósticos y órdenes de trabajo simuladas (locales)
 artifacts/estado/
 artifacts/ordenes/
+# Fichas de revisión manual (se regeneran con scripts/ficha_revision.py)
+artifacts/revision/
 # Reportes de evaluación (json/md) en artifacts/ sí se versionan
 
 # ── Modelos / caches de HF ─────────────────────────

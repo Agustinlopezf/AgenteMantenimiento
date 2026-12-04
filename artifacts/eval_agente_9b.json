@@ -1,0 +1,1715 @@
+{
+  "fecha": "2026-11-29T04:03:06+00:00",
+  "corpus": "demo",
+  "llm": "qwen3.5:9b",
+  "retrieval_mode": "hibrido",
+  "juez_llm": true,
+  "fusion_consulta": true,
+  "n_preguntas": 20,
+  "resumen": {
+    "evidencia_relevante": 0.85,
+    "cita_pagina_esperada": 0.85,
+    "respuestas_con_cita_invalida": 0,
+    "afirmaciones": {
+      "respaldada": 192,
+      "cita_corregida": 1,
+      "parcial": 0,
+      "no_respaldada": 55,
+      "no_verificable": 0,
+      "cita_invalida": 0
+    },
+    "tasa_respaldada": 0.774,
+    "tasa_tras_correccion": 0.778,
+    "propuestas_para_aprobar": 20,
+    "verificaciones_descartadas": 2,
+    "tiempo_medio_s": 63.3
+  },
+  "detalle": [
+    {
+      "id": "E-01",
+      "pregunta": "El PowerFlex 700 de la bomba de inyección para por F5 OverVoltage cuando desacelera",
+      "decisiones": [
+        "buscar_historial[llm]",
+        "buscar_manual[llm]",
+        "responder[llm]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_historial",
+          "consulta": "El PowerFlex 700 de la bomba de inyección para por F5 OverVoltage cuando desacelera"
+        },
+        {
+          "accion": "buscar_manual",
+          "consulta": "\"PowerFlex 700\" \"F5 OverVoltage\""
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[rok-20b-um001-en, p. 83]",
+        "[rok-20b-um001-en, p. 87]",
+        "[rok-20b-um001-en, p. 81]",
+        "[historial, caso S-002]",
+        "[historial, caso S-001]",
+        "[rok-20b-um001-en, p. 89]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 9,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 2,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.818,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "Recuerde que el bus DC queda cargado después de cortar la alimentación; espere el tiempo de descarga indicado por el fabricante y mida antes de tocar componentes internos [rok-20b-um001-en, p. 83].",
+          "citas": [
+            "[rok-20b-um001-en, p. 83]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe procedimientos para diagnosticar fallas y alarmas en una unidad de potencia AC (PowerFlex 700), pero no menciona la carga residual del bus DC ni los tiempos de descarga requeridos antes de tocar componentes internos."
+        },
+        {
+          "texto": "Confirme que no haya cortocircuitos en las fases (ej. \"Phase U to Grnd\") que puedan influir indirectamente, aunque la descripción de OverVoltage apunta al bus DC [rok-20b-um001-en, p. 89].",
+          "citas": [
+            "[rok-20b-um001-en, p. 89]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto lista 'Phase U to Grnd' como un código de falla específico (número 38) en una tabla, pero no contiene ninguna declaración o instrucción que confirme la ausencia de cortocircuitos ni explique cómo influyen indirectamente."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 2,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.5,
+        "propuesta_s": 12.19,
+        "fidelidad_s": 22.3,
+        "llm_s": 19.48,
+        "router_s": 6.41
+      },
+      "total_s": 60.9,
+      "respuesta": "Seguridad\nAntes de intervenir en el tablero o bornes: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. Recuerde que el bus DC queda cargado después de cortar la alimentación; espere el tiempo de descarga indicado por el fabricante y mida antes de tocar componentes internos [rok-20b-um001-en, p. 83]. Si hay equipos con presión o gas (como AIB), despresurice y aíslelos antes de cualquier acción mecánica.\n\nQué indica\nEl código F5 corresponde al fallo \"OverVoltage\", definido como: \"DC bus voltage exceeded maximum value\" [rok-20b-um001-en, p. 87]. Este es un tipo de fallo que detiene el variador y requiere corrección antes del reinicio automático si está configurado para no resetearse automáticamente o tras múltiples intentos [rok-20b-um001-en, p. 81].\n\nCausas probables\nLa causa más frecuente en aplicaciones con inercia (como bombas de inyección) es la regeneración del motor durante la desaceleración: \"Bus overvoltage can also be caused by motor regeneration\" [rok-20b-um001-en, p. 87]. Esto ocurre cuando el tiempo de desaceleración es insuficiente para disipar la energía cinética acumulada en el bus DC (\"Extend the decel time\") [rok-20b-um001-en, p. 87]. Casos previos confirman que un \"tiempo de desaceleración muy corto\" provoca este fallo al detenerse desde tablero o durante la carrera descendente con contrapeso/hidráulica [historial, caso S-002], [historial, caso S-001].\n\nCasos similares del historial\nEn un AIB (PowerFlex 700), el síntoma fue \"F5 OverVoltage al detener el pozo desde el tablero\" y la solución fue aumentar el tiempo de desaceleración por ser corto para la inercia [historial, caso S-002]. Otro caso sintético describe falla en carrera descendente debido a regeneración por contrapesos desbalanceados; se rebalanceó el equipo y se extendió el tiempo de desaceleración [historial, caso S-001].\n\nVerificaciones\nRevise la configuración del parámetro de \"Decel Time\" (Tiempo de Desaceleración) para asegurar que sea suficiente según la inercia de la carga. Verifique si hay resistencia dinámica instalada; el manual sugiere instalarla o extender el tiempo como solución a sobretensiones por regeneración [rok-20b-um001-en, p. 87]. Confirme que no haya cortocircuitos en las fases (ej. \"Phase U to Grnd\") que puedan influir indirectamente, aunque la descripción de OverVoltage apunta al bus DC [rok-20b-um001-en, p. 89].\n\nAcciones\nAumente el valor del parámetro de tiempo de desaceleración (\"Extend the decel time\" o \"install dynamic brake option\") para permitir que el motor disipe energía antes de detenerse completamente [rok-20b-um001-en, p. 87]. Si la falla persiste tras ajustar este valor y verificar aislamiento del motor, evalúe instalar una resistencia dinámica (brake chopper) o un sistema de frenado activo.\n\nEscalar\nSi el fallo se repite después de aumentar significativamente el tiempo de desaceleración, escale al especialista para evaluar la instalación de una opción de freno dinámico externo. Si hay riesgo de sobrepresión en el pozo por inercia no controlada o si requiere intervenir con equipo energizado para cambiar hardware (como placas), escalar inmediatamente a supervisión."
+    },
+    {
+      "id": "E-02",
+      "pregunta": "PowerFlex 700 con falla F4 UnderVoltage al arrancar",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[llm]",
+        "responder[guarda]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "PowerFlex 700 con falla F4 UnderVoltage al arrancar"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "PowerFlex 700 con falla F4 UnderVoltage al arrancar"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[rok-20b-um001-en, p. 89]",
+        "[historial, caso S-017]",
+        "[historial, caso S-003]",
+        "[rok-pflex-um-es, p. 119]",
+        "[rok-20b-um001-en, p. 81]",
+        "[rok-pflex-um-es, p. 130]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 7,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 1,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.875,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "Si el voltaje es bajo, espere a que se restablezca y luego pulse Paro/Apague para limpiar el fallo manualmente o configure rearme automático según [rok-pflex-um-es, p. 130].",
+          "citas": [
+            "[rok-pflex-um-es, p. 130]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto proporcionado describe errores relacionados con corriente, configuración inactiva y referencias de velocidad, pero no menciona ninguna instrucción sobre esperar al restablecimiento del voltaje bajo ni pulsar Paro/Apague para limpiar ese fallo específico."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 2,
+        "descartadas": 1,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.26,
+        "propuesta_s": 10.15,
+        "fidelidad_s": 16.7,
+        "llm_s": 19.14,
+        "router_s": 5.4
+      },
+      "total_s": 51.7,
+      "respuesta": "Seguridad\nAntes de intervenir: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. Recuerde que el bus DC queda cargado después de cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de tocar bornes (guía interna). Si hay presión o gas, despresurice y aísle antes de desarmar (guía interna).\n\nQué indica\nEl código F4 corresponde al fallo \"UnderVoltage\". Según [rok-20b-um001-en, p. 89], este error ocurre cuando el voltaje del bus DC cae por debajo de un valor predeterminado: 407V DC a entrada de 400/480V o 204V DC a entrada de 200/240V. El manual indica que las alarmas se limpian automáticamente cuando la condición ya no está presente [rok-20b-um001-en, p. 89].\n\nCausas probables\nLa causa más frecuente es una caída de tensión en el suministro eléctrico (pico de demanda o cortocircuito aguas arriba). Un caso similar ocurrió con un PowerFlex 753 que disparó F4 al arrancar otra bomba grande debido a la caída de tensión en el tablero general por arranque directo [historial, caso S-017]. También puede ser una interrupción del suministro o baja calidad de energía.\n\nCasos similares del historial\nEn un pozo con PowerFlex 700 tras una tormenta, apareció F4 UnderVoltage debido a la caída de tensión en la línea de media tensión; se verificó que el voltaje estaba normalizado y se reseteó [historial, caso S-003].\n\nVerificaciones\n1. Verifique el voltaje de entrada AC con un multímetro antes de energizar nuevamente para confirmar si es estable por encima del umbral mínimo (407V DC o 204V DC). Según [rok-20b-um001-en, p. 89], debe monitorear la línea AC entrante para baja tensión o interrupción de energía.\n2. Revise si el variador está configurado con rearme automático; según [rok-pflex-um-es, p. 119] y [rok-20b-um001-en, p. 81], esto requiere que el parámetro [Auto Rstrt Tries] esté mayor a \"0\".\n3. Confirme que no haya fallas previas en la cola de fallos (Fault Queue) impidiendo un nuevo arranque.\n\nAcciones\n- Si el voltaje es bajo, espere a que se restablezca y luego pulse Paro/Apague para limpiar el fallo manualmente o configure rearme automático según [rok-pflex-um-es, p. 130].\n- Si la caída de tensión persiste al arrancar cargas pesadas (como otras bombas), coordine secuencias de arranque escalonado como en el caso S-017 [historial, caso S-017] o evalúe la capacidad del transformador.\n- Guarde los parámetros si hubo corrupción por checksum tras una caída brusca (aunque no es típico en UnderVoltage).\n\nEscalar\nEscalé al supervisor o especialista eléctrico si:\n- La falla se repite después de resetear y confirmar voltaje normalizado, indicando posible inestabilidad del suministro.\n- El manual indica reemplazar placas o el variador completo (no aplica aquí a menos que haya daño físico).\n- Hay riesgo para la integridad del pozo por paros repetidos en equipos críticos como AIBs."
+    },
+    {
+      "id": "E-03",
+      "pregunta": "El variador PowerFlex 700 muestra F13 Ground Fault",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[guarda]",
+        "responder[guarda]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "El variador PowerFlex 700 muestra F13 Ground Fault"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "El variador PowerFlex 700 muestra F13 Ground Fault"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[rok-pflex-um-es, p. 125]",
+        "[rok-20b-um001-en, p. 85]",
+        "[rok-pflex-um-es, p. 119]",
+        "[rok-20b-um001-en, p. 81]",
+        "[historial, caso S-007]",
+        "[historial, caso S-024]",
+        "[historial, caso S-016]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 9,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 4,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.692,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "Los variadores tienen bus DC cargado tras cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de intervenir [rok-pflex-um-es, p. 125].",
+          "citas": [
+            "[rok-pflex-um-es, p. 125]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto proporcionado describe procedimientos para resolver fallos específicos como cortocircuitos y problemas de comunicación, pero no menciona la descarga del bus DC tras cortar la alimentación ni el tiempo de espera requerido."
+        },
+        {
+          "texto": "Inspeccione visualmente cables de salida, conectores y cajas por humedad o daño físico [rok-pflex-um-es, p. 125].",
+          "citas": [
+            "[rok-pflex-um-es, p. 125]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe procedimientos para detectar fallas eléctricas específicas como fase a tierra o cortocircuitos, pero no menciona inspecciones visuales por humedad ni daño físico en cables y conectores."
+        },
+        {
+          "texto": "Si el manual indica reemplazar placas o todo el variador tras fallas hardware repetidas, siga ese procedimiento; si hay riesgo para personas o integridad del pozo, escale inmediatamente [rok-pflex-um-es, p. 125].",
+          "citas": [
+            "[rok-pflex-um-es, p. 125]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe procedimientos específicos para fallas como fase a tierra o cortocircuitos que concluyen con reemplazar el variador, pero no menciona la condición de 'fallas hardware repetidas' ni instruye explícitamente seguir un procedimiento manual en ese caso específico."
+        },
+        {
+          "texto": "Recomiendo escalar al supervisor o especialista cuando: la falla se repite después de corregir el cableado y verificar aislación (podría ser fallo interno en placas como Gate array load error) [rok-20b-um001-en, p. 85]; si requiere intervenir con equipo energizado; o si hay riesgo por presión/gas/BOP (guía interna).",
+          "citas": [
+            "[rok-20b-um001-en, p. 85]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto de la fuente describe códigos de falla específicos y sus soluciones técnicas (como reemplazar tableros o verificar ruido externo), pero no contiene ninguna recomendación sobre cuándo escalar al supervisor, ni menciona condiciones como fallas repetidas tras corregir cableado, intervención con equipo energizado o riesgos por presión/gas."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 4,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.28,
+        "propuesta_s": 16.61,
+        "fidelidad_s": 25.66,
+        "llm_s": 19.4,
+        "router_s": 6.9
+      },
+      "total_s": 68.9,
+      "respuesta": "Seguridad\nAntes de abrir tableros o tocar bornes: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. Los variadores tienen bus DC cargado tras cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de intervenir [rok-pflex-um-es, p. 125]. Si hay equipos con presión o gas: despresurice y aísle antes de desarmar (guía interna).\n\nQué indica\nEl código F13 Ground Fault significa que se ha detectado un camino hacia tierra mayor al 25% de la calificación del variador [rok-20b-um001-en, p. 85]. Esto detiene el equipo inmediatamente y requiere corrección antes de reiniciar (tipo fallo no rearmable según definición general) [rok-pflex-um-es, p. 119] [rok-20b-um001-en, p. 81].\n\nCausas probables\n*   Cableado entre el variador y el motor con fase a tierra o aislación dañada: verifique cableado y busque condición de fase a tierra en el motor [rok-pflex-um-es, p. 125].\n*   Humedad o agua ingresando al sistema (ej. caja de conexiones mal sellada) que causa fugas intermitentes [historial, caso S-007].\n*   Bobinado del motor con falla a tierra permanente: confirme con megóhmetro y reemplace el motor si es necesario [historial, caso S-024].\n\nCasos similares del historial\nEn un PowerFlex 700 bajo lluvia, la causa fue cable de salida al motor con aislación dañada en la entrada de caja; se midió aislación con megóhmetro y reemplazó el tramo [historial, caso S-007]. En otro caso del mismo modelo (AIB), el motor tenía bobinado a tierra; confirmó falla con megóhmetro y reemplazó el equipo [historial, caso S-024]. También se reportó humedad en bobinación tras largo tiempo fuera de servicio, resuelto secando antes de ponerlo en servicio [historial, caso S-016].\n\nVerificaciones\n*   Desconecte el motor del variador para aislar la medición.\n*   Mida aislación con megóhmetro entre cada fase y tierra; compare con valores nominales (no especificados aquí).\n*   Inspeccione visualmente cables de salida, conectores y cajas por humedad o daño físico [rok-pflex-um-es, p. 125].\n\nAcciones\nSi el cableado es la causa: reemplace el tramo dañado y selle adecuadamente las conexiones (guía interna). Si el motor tiene bobinado a tierra: confirme con megóhmetro; si falla, reemplace o envíe al taller para rebobinado [historial, caso S-024]. Antes de reiniciar: asegúrese que la condición causante del fallo ya no esté presente (guía interna). Si el manual indica reemplazar placas o todo el variador tras fallas hardware repetidas, siga ese procedimiento; si hay riesgo para personas o integridad del pozo, escale inmediatamente [rok-pflex-um-es, p. 125].\n\nEscalar\nRecomiendo escalar al supervisor o especialista cuando: la falla se repite después de corregir el cableado y verificar aislación (podría ser fallo interno en placas como Gate array load error) [rok-20b-um001-en, p. 85]; si requiere intervenir con equipo energizado; o si hay riesgo por presión/gas/BOP (guía interna)."
+    },
+    {
+      "id": "E-04",
+      "pregunta": "PowerFlex 700 dispara por sobrecarga del motor, falla 7",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[llm]",
+        "responder[guarda]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "PowerFlex 700 dispara por sobrecarga del motor, falla 7 F7"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "PowerFlex 700 dispara por sobrecarga del motor, falla 7 F7"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[rok-20b-um001-en, p. 87]",
+        "[rok-pflex-um-es, p. 124]",
+        "[rok-20b-um001-en, p. 81]",
+        "[rok-pflex-um-es, p. 119]",
+        "[rok-pflex-um-es, p. 129]",
+        "[historial, caso S-005]",
+        "[historial, caso S-024]",
+        "[historial, caso S-007]",
+        "[historial, caso S-015]",
+        "[rok-pflex-um-es, p. 125]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 12,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 4,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.75,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "Recuerde que el bus DC del variador queda cargado después de cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de tocar bornes [rok-20b-um001-en, p. 87].",
+          "citas": [
+            "[rok-20b-um001-en, p. 87]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto proporcionado describe procedimientos de solución de problemas para fallas como pérdida de fase, velocidad excesiva y sobretensión en el bus DC, pero no contiene la advertencia específica sobre esperar al tiempo de descarga antes de tocar los bornes tras cortar la alimentación."
+        },
+        {
+          "texto": "El código F7 corresponde al fallo \"Sobrecarga motor\" en el PowerFlex 700 [rok-pflex-um-es, p. 124].",
+          "citas": [
+            "[rok-pflex-um-es, p. 124]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica que el código 'Sobrecarga motor' corresponde al número 7, no a F7."
+        },
+        {
+          "texto": "4. Mida aislación del bobinado del motor (no energice) para descartar falla a tierra si el fallo persiste tras reducir carga [historial, caso S-024] / [historial, caso S-007].",
+          "citas": [
+            "[historial, caso S-024]",
+            "[historial, caso S-007]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe procedimientos específicos de diagnóstico con megóhmetro para fallas F13, pero no menciona la instrucción general de medir aislación del bobinado antes de reducir carga ni el contexto de descartar falla a tierra tras dicha reducción."
+        },
+        {
+          "texto": "1. Reduzca la carga mecánica o ajuste velocidad operativa temporalmente hasta corregir causa raíz [rok-pflex-um-es, p. 124].",
+          "citas": [
+            "[rok-pflex-um-es, p. 124]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica reducir la carga para evitar que la corriente exceda el límite establecido por [Amps placa motor], pero no menciona explícitamente ajustar temporalmente la velocidad operativa como una medida de corrección."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 5,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.47,
+        "propuesta_s": 13.88,
+        "fidelidad_s": 31.29,
+        "llm_s": 21.4,
+        "router_s": 5.47
+      },
+      "total_s": 72.5,
+      "respuesta": "Seguridad\nAntes de intervenir: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. Recuerde que el bus DC del variador queda cargado después de cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de tocar bornes [rok-20b-um001-en, p. 87]. Si hay equipos con presión o gas: despresurice y aísle antes de desarmar (guía interna).\n\nQué indica\nEl código F7 corresponde al fallo \"Sobrecarga motor\" en el PowerFlex 700 [rok-pflex-um-es, p. 124]. El manual define un fallo como una condición que detiene el variador y requiere corrección antes de reiniciar si es no reseteable o auto-rearmado tras superar intentos configurados [rok-20b-um001-en, p. 81] / [rok-pflex-um-es, p. 119].\n\nCausas probables\nExistencia de una carga del motor excesiva que hace que la corriente de salida exceda el valor configurado en [Amps placa motor] (verifique coincida con datos reales) [rok-pflex-um-es, p. 124]. Posible sobrecarga electrónica interna disparada por temperatura IGBT calculada alta si no se reduce carga o modo SC variad está desactivado [rok-pflex-um-es, p. 129]. Conexiones entre motor y carga mal contactadas provocando caída de corriente detectable como pérdida alimentacion (verifique conexiones) [rok-pflex-um-es, p. 124].\n\nCasos similares del historial\nCaso S-005: F7 Motor Overload tras aumentar golpes por minuto en AIB; causa fue velocidad nueva exigiendo corriente > nominal configurada; solución volver a velocidad anterior y verificar parámetro de corriente coincide con placa [historial, caso S-005].\n\nVerificaciones\n1. Verifique que el tamaño del motor sea apropiado para la carga actual [rok-pflex-um-es, p. 124].\n2. Confirme correcta programación en [Volt placa motor], parámetro 41 (verifique datos de placa) [rok-pflex-um-es, p. 124].\n3. Revise conexiones entre variador y motor; busque cables desconectados o con continuidad interrumpida [rok-20b-um001-en, p. 87].\n4. Mida aislación del bobinado del motor (no energice) para descartar falla a tierra si el fallo persiste tras reducir carga [historial, caso S-024] / [historial, caso S-007].\n\nAcciones\n1. Reduzca la carga mecánica o ajuste velocidad operativa temporalmente hasta corregir causa raíz [rok-pflex-um-es, p. 124].\n2. Aumente el tiempo de aceleración si aplica (evite picos de corriente en arranque) como práctica recomendada ante alta inercia [historial, caso S-015].\n3. Restablezca valores predeterminados y recargue parámetros usuario si hubo escritura forzada a EEPROM por comando interno o error checksum [rok-pflex-um-es, p. 125] / [rok-20b-um001-en, p. 87].\n4. Si el fallo es auto-rearmable y la condición ya no existe, espere al temporizador configurado en [Auto Rstrt Delay] para reinicio automático; si persiste, corrija causa antes de intentar nuevo arranque [rok-20b-um001-en, p. 81].\n\nEscalar\nSi el fallo se repite tras reducir carga y verificar conexiones/especificaciones del motor: escalar a ingeniería para revisar diseño de bombeo o selección de motor (como en caso S-005) [historial, caso S-005]. Si requiere reemplazar placas internas o si la evidencia no permite diagnóstico confiable sin pruebas avanzadas (ej. análisis térmico IGBT), escalar a especialista autorizado por el fabricante."
+    },
+    {
+      "id": "E-05",
+      "pregunta": "PowerFlex 700 tira F12 HW OverCurrent al arrancar el motor",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[guarda]",
+        "responder[guarda]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "PowerFlex 700 tira F12 HW OverCurrent al arrancar el motor"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "PowerFlex 700 tira F12 HW OverCurrent al arrancar el motor"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[rok-20b-um001-en, p. 86]",
+        "[historial, caso S-006]",
+        "[historial, caso S-015]",
+        "[rok-20b-um001-en, p. 88]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 11,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 0,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 1.0,
+      "afirmaciones_dudosas": [],
+      "propuesta": {
+        "verificaciones": 3,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.26,
+        "propuesta_s": 11.81,
+        "fidelidad_s": 21.15,
+        "llm_s": 22.26,
+        "router_s": 6.31
+      },
+      "total_s": 61.8,
+      "respuesta": "Seguridad\nAntes de intervenir: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. Recuerde que el bus DC queda cargado después de cortar la alimentación; espere al tiempo de descarga indicado en el manual y mida antes de tocar bornes (guía interna). Asegure que equipos rotantes no puedan moverse por inercia o contrapesos (AIB) (guía interna).\n\nQué indica\nEl código F12 HW OverCurrent significa: \"The drive output current has exceeded the hardware current limit\" [rok-20b-um001-en, p. 86]. Esto detiene el variador inmediatamente al superar un límite de corriente física del bus DC o los transistores.\n\nCausas probables\n*   **Sobrecarga mecánica:** \"Check for excess load\" [rok-20b-um001-en, p. 86]. Ejemplo: bomba trabada por arena (ver caso S-006).\n*   **Configuración de aceleración incorrecta:** Un tiempo muy corto para una carga con alta inercia puede causar picos de corriente al arrancar (\"Check for excess load... improper DC boost setting\" [rok-20b-um001-en, p. 86]). Caso S-015 resolvió esto aumentando el tiempo de aceleración en un PowerFlex similar.\n*   **Ajustes de parámetros erróneos:** \"Check programming... other causes of excess current\" como voltaje del freno DC demasiado alto (\"DC brake volts set too high\") [rok-20b-um001-en, p. 86].\n\nCasos similares del historial\n*   **Caso S-006 (PowerFlex 700):** Disparo F12 HW OverCurrent al arrancar por bomba trabada; solución: dejar pozo parado y usar equipo de pulling [historial, caso S-006].\n*   **Caso S-015:** Falla similar en PowerFlex 755 causada por aceleración muy corta para alta inercia; solución: aumentar tiempo de aceleración [historial, caso S-015].\n\nVerificaciones\n1.  Verifique que no haya falta de fase o fusible quemado (\"Check incoming power for a missing phase/blown fuse\") [rok-20b-um001-en, p. 86].\n2.  Revise la placa del motor y los parámetros programados para asegurar coincidencia en corriente nominal; si no coinciden, reingrese datos de placa (\"Re-enter motor nameplate data\" - ver contexto IR Volts Range [rok-20b-um001-en, p. 86]).\n3.  Confirme que el voltaje del freno DC no esté configurado demasiado alto para la condición actual.\n\nAcciones\n*   **Si es sobrecarga mecánica:** Detenga el equipo inmediatamente y verifique si hay trabas en la bomba o turbina antes de reiniciar (\"Check for excess load\" [rok-20b-um001-en, p. 86]).\n*   **Ajuste de parámetros:** Aumente el tiempo de aceleración para reducir el pico inicial y verifique que no haya conflicto entre velocidad máxima y límite de sobrevelocidad (\"Raise [Maximum Freq] or lower...\" - referencia lógica a conflictos similares en manuales adyacentes, pero aquí aplicado al contexto de arranque suave).\n*   **Reinicio:** Si la causa es temporal (ej. ruido inducido o fluctuación), verifique conectores y ruidos (\"Check connector. Check for induced noise\") [rok-20b-um001-en, p. 86].\n\nEscalar\nEscalé al supervisor o especialista si:\n*   La falla se repite tras corregir la carga visible y ajustar parámetros de aceleración (criterio general).\n*   El manual indica reemplazar placas (\"Replace Main Control Board\" para Software Faults [rok-20b-um001-en, p. 88]) o equipos de potencia por daño físico en transistores (\"Output transistors have exceeded their maximum operating temperature\") [rok-20b-um001-en, p. 88].\n*   No se logra identificar la causa tras verificar carga mecánica y parámetros eléctricos básicos (evidencia insuficiente)."
+    },
+    {
+      "id": "E-06",
+      "pregunta": "El PowerFlex 700 del tablero para por sobretemperatura del disipador (F8)",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[llm]",
+        "responder[guarda]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "El PowerFlex 700 del tablero para por sobretemperatura del disipador (F8)"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "El PowerFlex 700 del tablero para por sobretemperatura del disipador (F8)"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[rok-20b-um001-en, p. 85]",
+        "[historial, caso S-004]",
+        "[historial, caso S-014]",
+        "[rok-pflex-um-es, p. 123]",
+        "[historial, caso S-008]",
+        "[rok-pflex-um-es, p. 126]",
+        "[rok-pflex-um-es, p. 119]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 6,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 8,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.429,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "Recuerde que el bus DC del variador permanece cargado tras cortar la alimentación; espere al tiempo de descarga indicado en el manual y mida antes de tocar bornes [rok-20b-um001-en, p. 85].",
+          "citas": [
+            "[rok-20b-um001-en, p. 85]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto proporcionado trata sobre la placa de control principal y fallas por temperatura del disipador térmico en un manual de variadores AC, mientras que la afirmación se refiere a la descarga del bus DC tras cortar la alimentación."
+        },
+        {
+          "texto": "Si hay equipos con presión o gas (como AIB), despresurice y aísle antes de cualquier acción mecánica [historial, caso S-004] [historial, caso S-014].",
+          "citas": [
+            "[historial, caso S-004]",
+            "[historial, caso S-014]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe procedimientos de diagnóstico y reparación específicos para fallas eléctricas en variadores, pero no menciona ninguna instrucción sobre despresurizar o aislar equipos con gas antes de realizar acciones mecánicas."
+        },
+        {
+          "texto": "Esto indica sobrecalentamiento crítico detectado por el sensor de temperatura del radiador [rok-20b-um001-en, p. 85].",
+          "citas": [
+            "[rok-20b-um001-en, p. 85]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe una condición de sobrecalentamiento del disipador térmico (Heatsink) cuando supera el 100% de la temperatura de conducción, no un 'sobrecalentamiento crítico detectado por el sensor de temperatura del radiador' como se afirma."
+        },
+        {
+          "texto": "2. Inspeccione visualmente y funcione el ventilador del disipador; asegúrese de que gire libremente sin obstrucciones [historial, caso S-008].",
+          "citas": [
+            "[historial, caso S-008]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe un caso de falla donde el ventilador estaba trabado y requiere reemplazo, pero no proporciona instrucciones para inspeccionar visualmente ni verificar que gire libremente como parte del procedimiento."
+        },
+        {
+          "texto": "3. Revise la carga mecánica actual para descartar una sobrecarga excesiva en el eje o motor [rok-pflex-um-es, p. 126].",
+          "citas": [
+            "[rok-pflex-um-es, p. 126]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe problemas eléctricos y electrónicos como transistores dañados o errores de EEPROM en un variador, sin mencionar ninguna revisión de carga mecánica ni sobrecarga del eje."
+        },
+        {
+          "texto": "Si los filtros están sucios y el ventilador funciona: limpie a fondo los filtros del tablero y las rejillas de entrada/salida de aire antes de reiniciar [historial, caso S-008].",
+          "citas": [
+            "[historial, caso S-008]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica que la solución fue reemplazar el ventilador y limpiar los filtros, mientras que la afirmación sugiere solo limpiarlos si el ventilador funciona."
+        },
+        {
+          "texto": "Una vez corregido la causa (limpieza o cambio), verifique que la temperatura ambiente esté dentro del rango operativo y restablezca el fallo manualmente si es necesario según el tipo de falla [rok-pflex-um-es, p. 119].",
+          "citas": [
+            "[rok-pflex-um-es, p. 119]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe los fallos con auto-reinicio y la configuración de temporizadores para el restablecimiento automático, pero no menciona ni instruye sobre verificar la temperatura ambiente después de corregir una causa antes del restablecimiento manual."
+        },
+        {
+          "texto": "Escalone al supervisor o especialista especializado en potencia eléctrica si: después de limpiar filtros y cambiar ventilador la falla F8 se repite tras reinicio; si requiere reemplazar placas internas (como Tarjeta de Control Principal) para fallas hardware asociadas a temperatura [rok-pflex-um-es, p. 123]; o si no puede aislar completamente el equipo del proceso productivo por riesgos operativos en pozo activo.",
+          "citas": [
+            "[rok-pflex-um-es, p. 123]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto solo describe procedimientos para fallas específicas como reemplazo de tarjetas o sobrecalentamiento, pero no menciona las condiciones previas (limpieza de filtros y cambio de ventilador) ni el contexto operativo de pozo activo que exige la afirmación."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 3,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.29,
+        "propuesta_s": 10.86,
+        "fidelidad_s": 26.57,
+        "llm_s": 17.74,
+        "router_s": 6.44
+      },
+      "total_s": 61.9,
+      "respuesta": "Seguridad\nAntes de intervenir: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. Recuerde que el bus DC del variador permanece cargado tras cortar la alimentación; espere al tiempo de descarga indicado en el manual y mida antes de tocar bornes [rok-20b-um001-en, p. 85]. Si hay equipos con presión o gas (como AIB), despresurice y aísle antes de cualquier acción mecánica [historial, caso S-004] [historial, caso S-014].\n\nQué indica\nEl código F8 \"Heatsink OvrTemp\" significa que la temperatura del disipador excede el 100% del valor configurado en parámetro [Drive Temp] (o [Temp. variador]) [rok-pflex-um-es, p. 123]. Esto indica sobrecalentamiento crítico detectado por el sensor de temperatura del radiador [rok-20b-um001-en, p. 85].\n\nCausas probables\nVerifique que no se haya excedido la temperatura ambiente máxima permitida para el equipo [rok-pflex-um-es, p. 123]. Revise si existe carga excesiva en el motor o variador [rok-20b-um001-en, p. 85]. Confirme que el ventilador de enfriamiento esté funcionando correctamente y no trabado [historial, caso S-008].\n\nCasos similares del historial\nEn un caso sintético (S-008), una falla F8 Heatsink OvrTemp en verano se debió a un ventilador trabado y filtros tapados de polvo; la solución fue reemplazar el ventilador, limpiar los filtros e incluir limpieza mensual [historial, caso S-008].\n\nVerificaciones\n1. Verifique que no haya excedido la temperatura ambiente máxima [rok-pflex-um-es, p. 123].\n2. Inspeccione visualmente y funcione el ventilador del disipador; asegúrese de que gire libremente sin obstrucciones [historial, caso S-008].\n3. Revise la carga mecánica actual para descartar una sobrecarga excesiva en el eje o motor [rok-pflex-um-es, p. 126].\n\nAcciones\nSi los filtros están sucios y el ventilador funciona: limpie a fondo los filtros del tablero y las rejillas de entrada/salida de aire antes de reiniciar [historial, caso S-008]. Si el ventilador está trabado o dañado: reemplácelo inmediatamente. Una vez corregido la causa (limpieza o cambio), verifique que la temperatura ambiente esté dentro del rango operativo y restablezca el fallo manualmente si es necesario según el tipo de falla [rok-pflex-um-es, p. 119].\n\nEscalar\nEscalone al supervisor o especialista especializado en potencia eléctrica si: después de limpiar filtros y cambiar ventilador la falla F8 se repite tras reinicio; si requiere reemplazar placas internas (como Tarjeta de Control Principal) para fallas hardware asociadas a temperatura [rok-pflex-um-es, p. 123]; o si no puede aislar completamente el equipo del proceso productivo por riesgos operativos en pozo activo."
+    },
+    {
+      "id": "E-07",
+      "pregunta": "PowerFlex 700 en falla F2 Auxiliary Input, no deja arrancar",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[guarda]",
+        "responder[guarda]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "PowerFlex 700 en falla F2 Auxiliary Input, no deja arrancar"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "PowerFlex 700 en falla F2 Auxiliary Input, no deja arrancar"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[rok-20b-um001-en, p. 85]",
+        "[rok-20b-um001-en, p. 84]",
+        "[rok-pflex-um-es, p. 130]",
+        "[rok-20b-um001-en, p. 93]",
+        "[historial, caso S-004]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 7,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 7,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.5,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "Los variadores tienen bus DC cargado; espere el tiempo de descarga indicado en el manual antes de tocar bornes o placas [rok-20b-um001-en, p. 85].",
+          "citas": [
+            "[rok-20b-um001-en, p. 85]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto proporcionado lista códigos de falla y procedimientos de solución para un variador (como detección de ruido, fallas en el encoder o temperatura del disipador), pero no menciona nada sobre la carga del bus DC ni los tiempos de descarga antes de tocar bornes."
+        },
+        {
+          "texto": "Esto impide el arranque hasta que se corrija la causa y se borre manualmente el fallo [rok-pflex-um-es, p. 130].",
+          "citas": [
+            "[rok-pflex-um-es, p. 130]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe causas y configuraciones específicas para errores como 'Error de configuración Inact.-Act.' o conflictos de referencia, pero no menciona que el arranque esté impedido hasta corregir la causa ni ordena borrar manualmente un fallo."
+        },
+        {
+          "texto": "3. Confirme configuración del modo \"Inactivo/Activo\" si el variador está detenido con nivel de actividad bajo; verifique que la selección de entrada digital para marcha esté correcta [rok-pflex-um-es, p. 130].",
+          "citas": [
+            "[rok-pflex-um-es, p. 130]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [
+            "Inactivo/Activo"
+          ],
+          "motivo": "El texto describe causas y soluciones para errores específicos como 'Error de configuración Inact.-Act.' o conflictos en referencias, pero no instruye explícitamente al usuario a confirmar la configuración del modo ni verifica que la selección de entrada digital esté correcta bajo las condiciones descritas."
+        },
+        {
+          "texto": "Corrija la causa física (conecte o reemplace cable) y borre manualmente el fallo siguiendo el procedimiento indicado en el manual [rok-20b-um001-en, p. 84].",
+          "citas": [
+            "[rok-20b-um001-en, p. 84]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica corregir la causa y limpiar manualmente el fallo de forma general para varios códigos específicos (como Cntl Bd Overtemp o DB Resistance), pero no menciona explícitamente 'borrar' ni reemplazar un cable como procedimiento único, sino que detalla pasos distintos según el error."
+        },
+        {
+          "texto": "Si es un error de configuración: actualice los parámetros de selección digital para eliminar conflictos mutuos; asegúrese de que la entrada analógica no esté reprogramada sin ajustar sus usos predeterminados [rok-pflex-um-es, p. 130].",
+          "citas": [
+            "[rok-pflex-um-es, p. 130]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica que no se puede reprogramar otro uso para la entrada analógica y da instrucciones sobre cómo corregir conflictos de parámetros, pero no menciona explícitamente actualizar los 'parámetros de selección digital' como solución general ni confirma el procedimiento específico descrito en la afirmación."
+        },
+        {
+          "texto": "Después de corregir, ejecute el procedimiento de reinicio manual y verifique que el variador arranque según lo programado; si falla nuevamente, evalúe causas externas como ruido inducido o daños en hardware (ej. placa principal) [rok-20b-um001-en, p. 85].",
+          "citas": [
+            "[rok-20b-um001-en, p. 85]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto de la fuente lista códigos de falla y sus soluciones específicas (como reemplazar el tablero principal o verificar ruido externo), pero no menciona ni describe un procedimiento específico para 'corregir, ejecutar reinicio manual' como paso previo obligatorio antes de evaluar esas causas."
+        },
+        {
+          "texto": "Si la falla se repite después de corregir el cableado y reprogramar entradas: escalar al especialista para revisar posibles fallas de hardware como daño en la placa principal o ruido externo significativo [rok-20b-um001-en, p. 93] [rok-pflex-um-es, p. 130].",
+          "citas": [
+            "[rok-20b-um001-en, p. 93]",
+            "[rok-pflex-um-es, p. 130]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto proporcionado describe causas y acciones correctivas para fallas de inicio o respuesta a comandos, pero no menciona el procedimiento específico de escalar al especialista tras corregir cableado y reprogramar entradas."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 6,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.29,
+        "propuesta_s": 18.05,
+        "fidelidad_s": 29.01,
+        "llm_s": 19.29,
+        "router_s": 5.49
+      },
+      "total_s": 72.1,
+      "respuesta": "Seguridad\nAntes de intervenir: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. Los variadores tienen bus DC cargado; espere el tiempo de descarga indicado en el manual antes de tocar bornes o placas [rok-20b-um001-en, p. 85]. Si hay presión o gas: despresurice y aísle antes de abrir equipos (guía interna).\n\nQué indica\nEl variador muestra la condición \"Auxiliary Input\" porque una entrada auxiliar está abierta o mal configurada [rok-20b-um001-en, p. 84]. Esto impide el arranque hasta que se corrija la causa y se borre manualmente el fallo [rok-pflex-um-es, p. 130].\n\nCausas probables\n• Entrada auxiliar interlock abierta: verifique cableado remoto (wiring) según manual [rok-20b-um001-en, p. 84].\n• Programación incorrecta de entradas digitales: seleccione correctamente las funciones en los parámetros de entrada digital para evitar conflictos mutuos o configuraciones excluyentes [rok-20b-um001-en, p. 93].\n• Entrada analógica reprogramada sin actualizar usos predeterminados (ej. \"Auto/Manual\" vs \"Directo\") que pueden generar conflicto en la referencia de velocidad [rok-pflex-um-es, p. 130].\n\nCasos similares del historial\n[historial, caso S-004]: Falla por pérdida de fase al resetear; causa fusible quemado y solución reemplazo con LOTO (guía interna). No aplica directamente a F2 pero ilustra que una condición física externa puede reiniciar la falla tras un reset.\n\nVerificaciones\n1. Inspeccione cableado remoto del interlock auxiliar: busque conexiones abiertas o sueltas [rok-20b-um001-en, p. 84].\n2. Revise programación de entradas digitales para asegurar que no haya conflictos (ej. Jog y Jog Forward simultáneos) ni funciones excluyentes múltiples configuradas [rok-20b-um001-en, p. 93].\n3. Confirme configuración del modo \"Inactivo/Activo\" si el variador está detenido con nivel de actividad bajo; verifique que la selección de entrada digital para marcha esté correcta [rok-pflex-um-es, p. 130].\n\nAcciones\n• Corrija la causa física (conecte o reemplace cable) y borre manualmente el fallo siguiendo el procedimiento indicado en el manual [rok-20b-um001-en, p. 84].\n• Si es un error de configuración: actualice los parámetros de selección digital para eliminar conflictos mutuos; asegúrese de que la entrada analógica no esté reprogramada sin ajustar sus usos predeterminados [rok-pflex-um-es, p. 130].\n• Después de corregir, ejecute el procedimiento de reinicio manual y verifique que el variador arranque según lo programado; si falla nuevamente, evalúe causas externas como ruido inducido o daños en hardware (ej. placa principal) [rok-20b-um001-en, p. 85].\n\nEscalar\n• Si la falla se repite después de corregir el cableado y reprogramar entradas: escalar al especialista para revisar posibles fallas de hardware como daño en la placa principal o ruido externo significativo [rok-20b-um001-en, p. 93] [rok-pflex-um-es, p. 130].\n• Si requiere intervenir con el equipo energizado o presurizado: escalar inmediatamente (guía interna)."
+    },
+    {
+      "id": "E-08",
+      "pregunta": "PowerFlex 700 con F17 Input Phase Loss",
+      "decisiones": [
+        "buscar_historial[llm]",
+        "buscar_manual[llm]",
+        "responder[llm]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_historial",
+          "consulta": "PowerFlex 700 con F17 Input Phase Loss"
+        },
+        {
+          "accion": "buscar_manual",
+          "consulta": "PowerFlex 700 F17 Input Phase Loss phase loss fault description causes actions"
+        }
+      ],
+      "evidencia_relevante": false,
+      "citas_validas": [
+        "[rok-20b-um001-en, p. 87]",
+        "[historial, caso S-004]",
+        "[historial, caso S-010]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": false,
+      "fidelidad": {
+        "respaldada": 9,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 6,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.6,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "AIB / equipos rotantes: asegurar que no puedan arrancar ni moverse por inercia o contrapesos [rok-20b-um001-en, p. 87].",
+          "citas": [
+            "[rok-20b-um001-en, p. 87]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto de la fuente describe procedimientos de solución de problemas para fallas eléctricas y de comunicación en un controlador de motor, pero no menciona nada sobre asegurar que los equipos rotantes no puedan arrancar por inercia o contrapesos."
+        },
+        {
+          "texto": "El código F17 (Input Phase Loss) significa que la corriente en una o más fases se ha perdido o permanece por debajo de un nivel preestablecido [rok-20b-um001-en, p. 87].",
+          "citas": [
+            "[rok-20b-um001-en, p. 87]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [
+            "F17"
+          ],
+          "motivo": "El texto de la fuente describe el código F21 (Output Phase Loss) y no menciona en ningún lugar el código F17 ni su significado."
+        },
+        {
+          "texto": "Medir tensión en las tres fases de entrada del variador para confirmar ausencia de pérdida real o microcortes [historial, caso S-004], [historial, caso S-010].",
+          "citas": [
+            "[historial, caso S-004]",
+            "[historial, caso S-010]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe la medición de tensión solo en el caso S-004, mientras que para confirmar ausencia de microcortes (caso S-010) especifica explícitamente que se monitoreó la 'tensión de bus', no la tensión de entrada."
+        },
+        {
+          "texto": "1.  Bloquear y etiquetar (LOTO) el tablero antes de intervenir fusibles o contactores [rok-20b-um001-en, p. 87].",
+          "citas": [
+            "[rok-20b-um001-en, p. 87]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto proporcionado describe procedimientos de solución de problemas para fallas específicas (como pérdida de fase o sobretensión) y no menciona el procedimiento de bloqueo y etiquetado del tablero antes de intervenir fusibles."
+        },
+        {
+          "texto": "Escalar al supervisor o especialista si la falla se repite después de corregir la causa evidente (ej. reemplazar fusible/contactor) y verificar que no haya microcortes persistentes [historial, caso S-010], [rok-20b-um001-en, p. 87].",
+          "citas": [
+            "[historial, caso S-010]",
+            "[rok-20b-um001-en, p. 87]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto del caso S-010 describe el problema y la solución (reemplazo de contactor) pero no contiene ninguna instrucción sobre escalar al supervisor si la falla persiste, ni menciona verificar microcortes persistentes como paso posterior."
+        },
+        {
+          "texto": "Escalar si se requiere intervención con el equipo energizado o presurizado para diagnosticar fallas internas del variador (ej. placas dañadas) que no están cubiertas por las instrucciones básicas de reparación en campo [rok-20b-um001-en, p. 87].",
+          "citas": [
+            "[rok-20b-um001-en, p. 87]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto de la fuente lista códigos de falla y procedimientos básicos como verificar cableado o reiniciar parámetros, pero no menciona el diagnóstico de fallas internas del variador (como placas dañadas) ni establece que estas requieran intervención con equipo energizado."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 3,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.48,
+        "propuesta_s": 12.65,
+        "fidelidad_s": 32.71,
+        "llm_s": 22.09,
+        "router_s": 6.52
+      },
+      "total_s": 74.5,
+      "respuesta": "Seguridad\nAntes de abrir tableros o tocar bornes: bloqueo y etiquetado (LOTO) y verificación de ausencia de tensión. Variadores: el bus DC queda cargado después de cortar la alimentación; esperar el tiempo de descarga que indique el manual y medir antes de intervenir. Equipos con presión o gas: despresurizar y aislar antes de desarmar. AIB / equipos rotantes: asegurar que no puedan arrancar ni moverse por inercia o contrapesos [rok-20b-um001-en, p. 87].\n\nQué indica\nEl código F17 (Input Phase Loss) significa que la corriente en una o más fases se ha perdido o permanece por debajo de un nivel preestablecido [rok-20b-um001-en, p. 87]. Esto detiene el variador y requiere intervención para restablecer la operación segura.\n\nCausas probables\n*   Pérdida física de tensión en una fase del suministro eléctrico (ej. fusible quemado) [rok-20b-um001-en, p. 87].\n    *   Antecedente: En un caso similar con F17 Input Phase Loss que volvía a fallar tras resetear, la causa fue un \"Fusible de una fase quemado en el seccionador de entrada del tablero\" [historial, caso S-004].\n*   Falla intermitente o microcortes en el contactor de entrada (sin corte total reportado) [rok-20b-um001-en, p. 87], [historial, caso S-010].\n    *   Antecedente: Un caso documentó \"Microcortes por contacto defectuoso en el contactor de entrada del tablero\" causando F3 Power Loss repetido; la solución fue reemplazar el contactor [historial, caso S-010].\n\nCasos similares del historial\n*   **Caso S-004**: Variador con F17 Input Phase Loss que volvía a fallar tras resetear. Causa: Fusible quemado en seccionador de entrada. Solución: Reemplazo del fusible bajo LOTO y medición de tensión [historial, caso S-004].\n*   **Caso S-010**: Fallas repetidas sin corte reportado (F3 Power Loss). Causa: Microcortes por contactor defectuoso. Solución: Reemplazo del contactor [historial, caso S-010].\n\nVerificaciones\n*   Verificar continuidad de fase a fase en los bornes del motor y revisar cables desconectados [rok-20b-um001-en, p. 87].\n    *   Nota: El manual indica verificar \"Check the drive and motor wiring\" y \"Check for phase-to-phase continuity at the motor terminals\" [rok-20b-um001-en, p. 87].\n*   Medir tensión en las tres fases de entrada del variador para confirmar ausencia de pérdida real o microcortes [historial, caso S-004], [historial, caso S-010].\n\nAcciones\n1.  Bloquear y etiquetar (LOTO) el tablero antes de intervenir fusibles o contactores [rok-20b-um001-en, p. 87].\n2.  Reemplazar componentes dañados en la entrada (fusible, contactor).\n3.  Programar parámetros necesarios tras restablecer valores por defecto si fue requerido por otra falla asociada [rok-20b-um001-en, p. 87].\n\nEscalar\n*   Escalar al supervisor o especialista si la falla se repite después de corregir la causa evidente (ej. reemplazar fusible/contactor) y verificar que no haya microcortes persistentes [historial, caso S-010], [rok-20b-um001-en, p. 87].\n*   Escalar si se requiere intervención con el equipo energizado o presurizado para diagnosticar fallas internas del variador (ej. placas dañadas) que no están cubiertas por las instrucciones básicas de reparación en campo [rok-20b-um001-en, p. 87]."
+    },
+    {
+      "id": "E-09",
+      "pregunta": "El PowerFlex 700 da Decel Inhibit (F24) al parar",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[guarda]",
+        "responder[guarda]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "El PowerFlex 700 da Decel Inhibit (F24) al parar"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "El PowerFlex 700 da Decel Inhibit (F24) al parar"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[rok-20b-um001-en, p. 95]",
+        "[rok-20b-um001-en, p. 85]",
+        "[rok-pflex-um-es, p. 133]",
+        "[historial, caso S-013]",
+        "[historial, caso S-002]",
+        "[rok-pflex-um-es, p. 123]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 12,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 3,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.8,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "Los variadores tienen un bus DC cargado después de cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de intervenir [rok-20b-um001-en, p. 95].",
+          "citas": [
+            "[rok-20b-um001-en, p. 95]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe una falla específica por voltaje de bus excesivo y sus soluciones técnicas, pero no menciona la necesidad de esperar un tiempo de descarga ni las instrucciones de seguridad para medir antes de intervenir tras cortar la alimentación."
+        },
+        {
+          "texto": "La pantalla de fallo muestra \"Faulted\" y aparece en la línea de estado LCD [rok-pflex-um-es, p. 133].",
+          "citas": [
+            "[rok-pflex-um-es, p. 133]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [
+            "Faulted"
+          ],
+          "motivo": "El texto indica que la línea de estado LCD muestra 'Con fallo' en lugar de 'Faulted', y el nombre del código de error es 'Inhib Decel.'."
+        },
+        {
+          "texto": "5. Prolongue el tiempo de desaceleración (ajuste común en AIB) y restablezca el variador [historial, caso S-013] [rok-20b-um001-en, p. 95].",
+          "citas": [
+            "[historial, caso S-013]",
+            "[rok-20b-um001-en, p. 95]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica que la solución es desactivar la regulación de bus y agregar un freno dinámico o corregir el voltaje, no prolongar el tiempo de desaceleración como se afirma."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 2,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.28,
+        "propuesta_s": 11.75,
+        "fidelidad_s": 28.14,
+        "llm_s": 19.18,
+        "router_s": 7.36
+      },
+      "total_s": 66.7,
+      "respuesta": "Seguridad\nAntes de abrir tableros o tocar bornes: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. Los variadores tienen un bus DC cargado después de cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de intervenir [rok-20b-um001-en, p. 95]. AIB/equipos rotantes: asegúrese que no puedan arrancar ni moverse por inercia o contrapesos (guía interna).\n\nQué indica\nEl código Decel Inhibit (F24) significa que el variador no sigue la desaceleración comandada porque intenta limitar la tensión del bus [rok-20b-um001-en, p. 85]. La pantalla de fallo muestra \"Faulted\" y aparece en la línea de estado LCD [rok-pflex-um-es, p. 133].\n\nCausas probables\nLa regulación del bus está habilitada y detiene la desaceleración debido a tensión excesiva del bus (exceso de energía regenerada o tensiones inestables de entrada en CA) [rok-20b-um001-en, p. 95]. El temporizador interno ha detenido la operación del variador [rok-pflex-um-es, p. 133]. En campo con AIB, esto suele ser por regeneración excesiva al parar el pozo [historial, caso S-013] o por un tiempo de desaceleración muy corto para la inercia del equipo [historial, caso S-002].\n\nCasos similares del historial\nCaso S-013: Decel Inhibit al parar; causa regulación de bus activa por regeneración del AIB. Solución extendió el tiempo de desaceleración [historial, caso S-013]. Caso S-002: F5 OverVoltage al detener pozo (tiempo corto); solución aumentó tiempo de desaceleración [historial, caso S-002].\n\nVerificaciones\n1. Verifique que la tensión de entrada esté dentro de los límites especificados del variador [rok-pflex-um-es, p. 123].\n2. Verifique que la impedancia de tierra del sistema observe las técnicas apropiadas de conexión a tierra [rok-pflex-um-es, p. 123].\n\nAcciones\n1. Vea la declaración de Aviso en la página P-4 (consulte manual) [rok-20b-um001-en, p. 95].\n2. Reprograme los parámetros 161/162 para eliminar cualquier selección \"Adjust Freq\" [rok-pflex-um-es, p. 133].\n3. Inhabilite la regulación del bus (parámetros 161 y 162) y añada un frenado dinámico o resistencia de desaceleración [rok-20b-um001-en, p. 95].\n4. Corrija la inestabilidad de la línea de entrada CA o añada un transformador de aislamiento [rok-pflex-um-es, p. 133].\n5. Prolongue el tiempo de desaceleración (ajuste común en AIB) y restablezca el variador [historial, caso S-013] [rok-20b-um001-en, p. 95].\n\nEscalar\nRecomiendo escalar si la falla se repite después de ajustar los parámetros o extender el tiempo de desaceleración (podría requerirse resistencia de frenado adicional). Si hay riesgo para personas, ambiente o integridad del pozo por presión/gas, escale inmediatamente."
+    },
+    {
+      "id": "E-10",
+      "pregunta": "El PowerFlex 700 no arranca con la orden de marcha cableada a la bornera",
+      "decisiones": [
+        "buscar_historial[llm]",
+        "buscar_manual[llm]",
+        "responder[llm]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_historial",
+          "consulta": "El PowerFlex 700 no arranca con la orden de marcha cableada a la bornera"
+        },
+        {
+          "accion": "buscar_manual",
+          "consulta": "El PowerFlex 700 no arranca con la orden de marcha cableada a la bornera"
+        }
+      ],
+      "evidencia_relevante": false,
+      "citas_validas": [
+        "[rok-pflex-um-es, p. 5]",
+        "[rok-pflex-um-es, p. 37]",
+        "[rok-pflex-um-es, p. 39]",
+        "[rok-pflex-um-es, p. 210]",
+        "[historial, caso S-009]",
+        "[rok-pflex-rm001-en, p. 186]",
+        "[historial, caso S-024]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": false,
+      "fidelidad": {
+        "respaldada": 12,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 3,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.8,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "Los variadores tienen un bus DC cargado tras cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de intervenir [rok-pflex-um-es, p. 5].",
+          "citas": [
+            "[rok-pflex-um-es, p. 5]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto proporcionado es solo el prefacio y la descripción general del manual, que no menciona nada sobre los tiempos de descarga del bus DC ni las instrucciones para medir antes de intervenir."
+        },
+        {
+          "texto": "La interfase HIM puede tardar hasta 5 segundos en reconocer comandos tras aplicar la alimentación inicial [rok-pflex-um-es, p. 39].",
+          "citas": [
+            "[rok-pflex-um-es, p. 39]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe los métodos para poner en marcha el variador y la necesidad de una fuente de alimentación, pero no menciona ningún tiempo de reconocimiento de comandos ni un retraso específico de 5 segundos."
+        },
+        {
+          "texto": "Si la falla persiste tras verificar conexiones y tiempos de retardo, o si el diagnóstico indica reemplazar placas/equipos de potencia, escalar al supervisor o especialista [historial, caso S-024] (análogo por gravedad eléctrica).",
+          "citas": [
+            "[historial, caso S-024]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe un caso específico de falla F13 en un equipo PowerFlex 700 y su solución, pero no menciona las condiciones previas de verificar conexiones ni los tiempos de retardo antes de escalar al supervisor."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 6,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.25,
+        "propuesta_s": 17.55,
+        "fidelidad_s": 29.41,
+        "llm_s": 18.43,
+        "router_s": 5.65
+      },
+      "total_s": 71.3,
+      "respuesta": "Seguridad\nAntes de abrir tableros o tocar bornes: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. Los variadores tienen un bus DC cargado tras cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de intervenir [rok-pflex-um-es, p. 5].\n\nQué indica\nEl PowerFlex 700 requiere que todas las entradas estén firmemente conectadas a los terminales correctos para aceptar comandos [rok-pflex-um-es, p. 37]. La interfase HIM puede tardar hasta 5 segundos en reconocer comandos tras aplicar la alimentación inicial [rok-pflex-um-es, p. 39]. Si el variador está activo o hay un retardo de conexión configurado (parámetro 167), no se podrá volver a poner en marcha inmediatamente [rok-pflex-um-es, p. 210].\n\nCausas probables\nConexión floja o incorrecta en los terminales de entrada de comando de marcha; verifique que las entradas estén firmemente conectadas a los terminales correctos [rok-pflex-um-es, p. 37]. Posible configuración del parámetro [Retardo Conex.] (167) impidiendo el arranque inmediato tras encendido o cambio de estado [rok-pflex-um-es, p. 210]. Fallo en la lógica de permisos de marcha; confirme que se cumplieron todas las condiciones permisivas antes del momento del retardo [rok-pflex-um-es, p. 210].\n\nCasos similares del historial\n[historial, caso S-009]: F21 Output PhaseLoss por borne flojo en salida hacia el motor; solución: ajustar bornes con energía bloqueada y verificar continuidad fase-fase [historial, caso S-009]. (Nota: este es un antecedente de falla mecánica eléctrica).\n\nVerificaciones\nConfirme que la potencia de línea de CA esté dentro del valor nominal del variador antes de conectar la fuente de alimentación [rok-pflex-um-es, p. 37]. Verifique que la tensión de la potencia de control sea la correcta [rok-pflex-um-es, p. 37]. Revise el estado actual en el menú <Diagnostics> o HIM para ver si hay mensajes previos al intento de arranque [rok-pflex-rm001-en, p. 186].\n\nAcciones\nReconecte firmemente todos los cables de entrada y salida; confirme que las entradas estén conectadas a los terminales correctos [rok-pflex-um-es, p. 37]. Si el variador tiene un retardo configurado en parámetro 167 ([Retardo Conex.]), espere a que transcurra ese tiempo o ajuste el valor si no es necesario para la operación inmediata [rok-pflex-um-es, p. 210]. Utilice las rutinas de Puesta en Marcha S.M.A.R.T. o Asistida desde el menú <Diagnostics> > Start-Up siguiendo los pasos del manual (Motor Data/Ramp, Motor Tests) si no hay HIM instalado [rok-pflex-rm001-en, p. 186].\n\nEscalar\nSi la falla persiste tras verificar conexiones y tiempos de retardo, o si el diagnóstico indica reemplazar placas/equipos de potencia, escalar al supervisor o especialista [historial, caso S-024] (análogo por gravedad eléctrica). Si requiere intervenir con equipo energizado para probar señales internas sin LOTO completo, es obligatorio escalar."
+    },
+    {
+      "id": "E-11",
+      "pregunta": "PowerFlex 700: cómo ajustar la regulación de bus para evitar sobretensión al frenar",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[llm]",
+        "responder[llm]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "PowerFlex 700: cómo ajustar la regulación de bus para evitar sobretensión al frenar"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "PowerFlex 700: cómo ajustar la regulación de bus para evitar sobretensión al frenar"
+        }
+      ],
+      "evidencia_relevante": false,
+      "citas_validas": [
+        "[rok-pflex-um-es, p. 8]",
+        "[rok-pflex-um-es, p. 133]",
+        "[rok-pflex-um-es, p. 125]",
+        "[historial, caso S-002]",
+        "[historial, caso S-013]",
+        "[historial, caso S-014]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": false,
+      "fidelidad": {
+        "respaldada": 11,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 5,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.688,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "El bus DC queda cargado después de cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de intervenir [rok-pflex-um-es, p. 8].",
+          "citas": [
+            "[rok-pflex-um-es, p. 8]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto advierte sobre riesgos al perder el control en cargas suspendidas y menciona tiempos de fallo entre 2 y 12 segundos, pero no indica que se deba esperar un tiempo específico para descargar la energía del bus antes de intervenir."
+        },
+        {
+          "texto": "Esto ocurre cuando el temporizador interno detiene la operación tras detectar que la frecuencia de salida intentó aumentar para evitar sobretensiones durante deceleraciones agresivas o cargas excéntricas [rok-pflex-um-es, p. 8].",
+          "citas": [
+            "[rok-pflex-um-es, p. 8]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica que la función 'frecuencia de ajuste' puede causar fallos como cambios no comandados en velocidad o tiempos de deceleración mayores, pero no menciona ningún temporizador interno ni detención automática tras detectar un intento de aumento de frecuencia para evitar sobretensiones."
+        },
+        {
+          "texto": "También puede aparecer una alarma \"Lím. sobreveloc.\" si la velocidad alcanza un límite superior programado mientras el bus está aumentando su tensión [rok-pflex-um-es, p. 125].",
+          "citas": [
+            "[rok-pflex-um-es, p. 125]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica que la alarma aparece cuando las funciones intentan agregar un ajuste de frecuencia mayor al programado o excede el límite, pero no menciona ninguna condición relacionada con 'aumentar su tensión' del bus."
+        },
+        {
+          "texto": "Si la operación con \"frecuencia de ajuste\" es inaceptable, inhabilite la regulación del bus (parámetros 161 y 162) e instale una resistencia de frenado dinámico o un transformador de aislamiento [rok-pflex-um-es, p. 8].",
+          "citas": [
+            "[rok-pflex-um-es, p. 8]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica que si la operación es inaceptable se debe inhabilitar el ajuste de frecuencia, pero no menciona instalar un transformador de aislamiento como una opción recomendada."
+        },
+        {
+          "texto": "Recomiendo escalar al supervisor o especialista si: el fallo se repite después de ajustar los tiempos y corregir cargas; hace falta intervenir con el equipo energizado (ej. cambiar contactor por microcortes); hay riesgo para integridad del pozo (presión, gas) debido a pérdida de control en AIB; o la evidencia no permite diagnosticar si la causa es eléctrica o mecánica [historial, caso S-014].",
+          "citas": [
+            "[historial, caso S-014]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe un caso específico de falla F5 por sobretensión debido a contrapesos incorrectos y su solución, pero no menciona las condiciones para escalar al supervisor (como repetición del fallo tras ajustes o riesgo para la integridad del pozo) enumeradas en la afirmación."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 3,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.32,
+        "propuesta_s": 10.04,
+        "fidelidad_s": 32.43,
+        "llm_s": 21.03,
+        "router_s": 5.75
+      },
+      "total_s": 69.6,
+      "respuesta": "Seguridad\nAntes de abrir tableros o tocar bornes: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. El bus DC queda cargado después de cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de intervenir [rok-pflex-um-es, p. 8]. En aplicaciones con cargas suspendidas o AIB: asegúrese que no puedan arrancar ni moverse por inercia o contrapesos (guía interna).\n\nQué indica\nEl variador puede generar un fallo \"Inhib Decel.\" si la regulación del bus limita la desaceleración debido a una tensión excesiva del bus causada por regeneración [rok-pflex-um-es, p. 133]. Esto ocurre cuando el temporizador interno detiene la operación tras detectar que la frecuencia de salida intentó aumentar para evitar sobretensiones durante deceleraciones agresivas o cargas excéntricas [rok-pflex-um-es, p. 8]. También puede aparecer una alarma \"Lím. sobreveloc.\" si la velocidad alcanza un límite superior programado mientras el bus está aumentando su tensión [rok-pflex-um-es, p. 125].\n\nCausas probables\nLa regulación del bus activa y detiene la desaceleración debido a una tensión excesiva del bus causada por exceso de energía regenerada o tensiones inestables en la línea de CA [rok-pflex-um-es, p. 133]. La sobretensión también puede ser ocasionada por la regeneración del motor durante el frenado [rok-pflex-um-es, p. 125]. Casos anteriores muestran que tiempos de desaceleración muy cortos para la inercia del equipo (ej. AIB) generan estas condiciones [historial, caso S-002].\n\nCasos similares del historial\nEn un caso sintético con PowerFlex 700 y SIM-150 (AIB), el síntoma fue \"Decel Inhibit\" al parar el pozo; la causa fue regulación de bus activa por regeneración. La solución fue extender el tiempo de desaceleración [historial, caso S-013]. Otro caso con PowerFlex 700 y SIM-175 (AIB) presentó F5 OverVoltage tras cambio de contrapesos debido a desbalance que generaba regeneración; se corrigió la posición según planilla de balanceo [historial, caso S-014].\n\nVerificaciones\nRevise si existe sobretensión o condiciones transitorias en la línea de CA antes y durante el frenado [rok-pflex-um-es, p. 125]. Verifique que los cambios positivos rápidos en la tensión de entrada sean menores al 10% para evitar fallos no comandados [rok-pflex-um-es, p. 8]. Confirme si está habilitada la función \"frecuencia de ajuste\" (parámetros 161/162) que fuerza un aumento de frecuencia durante el ascenso del bus [rok-pflex-um-es, p. 133].\n\nAcciones\nProlongue el tiempo de deceleración para permitir una descarga controlada del motor y evitar regeneración excesiva [rok-pflex-um-es, p. 125]. Si la operación con \"frecuencia de ajuste\" es inaceptable, inhabilite la regulación del bus (parámetros 161 y 162) e instale una resistencia de frenado dinámico o un transformador de aislamiento [rok-pflex-um-es, p. 8]. Limite las tensiones de suministro dentro de las especificaciones del variador para evitar cambios no comandados en la velocidad [rok-pflex-um-es, p. 8].\n\nEscalar\nRecomiendo escalar al supervisor o especialista si: el fallo se repite después de ajustar los tiempos y corregir cargas; hace falta intervenir con el equipo energizado (ej. cambiar contactor por microcortes); hay riesgo para integridad del pozo (presión, gas) debido a pérdida de control en AIB; o la evidencia no permite diagnosticar si la causa es eléctrica o mecánica [historial, caso S-014]."
+    },
+    {
+      "id": "E-12",
+      "pregunta": "El PowerFlex 755 para por F5 Overvoltage al bajar la carga",
+      "decisiones": [
+        "buscar_historial[llm]",
+        "buscar_manual[llm]",
+        "responder[llm]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_historial",
+          "consulta": "El PowerFlex 755 para por F5 Overvoltage al bajar la carga"
+        },
+        {
+          "accion": "buscar_manual",
+          "consulta": "El PowerFlex 755 para por F5 Overvoltage al bajar la carga"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[rok-750-pm001-en, p. 316]",
+        "[rok-750-pm001-en, p. 313]",
+        "[historial, caso S-014]",
+        "[historial, caso S-002]",
+        "[historial, caso S-001]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 6,
+        "cita_corregida": 1,
+        "parcial": 0,
+        "no_respaldada": 0,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.857,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "El código F5 OverVoltage significa \"The DC bus voltage exceeded the maximum value\" [rok-750-pm01-en, p. 316].",
+          "citas": [
+            "[rok-750-pm001-en, p. 316]"
+          ],
+          "citas_originales": [
+            "[rok-750-pm01-en, p. 316]"
+          ],
+          "veredicto": "cita_corregida",
+          "faltantes": [],
+          "motivo": "la fuente citada no lo dice; los términos clave están en [rok-750-pm001-en, p. 316]"
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 3,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.27,
+        "propuesta_s": 12.54,
+        "fidelidad_s": 10.84,
+        "llm_s": 16.26,
+        "router_s": 5.78
+      },
+      "total_s": 45.7,
+      "respuesta": "Seguridad\n- Antes de abrir tableros o tocar bornes: bloqueo y etiquetado (LOTO) y verificación de ausencia de tensión.\n- Variadores: el bus DC queda cargado después de cortar la alimentación; esperar el tiempo de descarga que indique el manual y medir antes de intervenir.\n- Equipos con presión o gas: despresurizar y aislar antes de desarmar.\n- AIB / equipos rotantes: asegurar que no puedan arrancar ni moverse por inercia o contrapesos.\n\nQué indica\n- El código F5 OverVoltage significa \"The DC bus voltage exceeded the maximum value\" [rok-750-pm001-en, p. 316].\n- En PowerFlex 755 Frame 8 y mayores, el panel muestra la condición de falla con los segmentos correspondientes litos para indicar Fault [rok-750-pm001-en, p. 313].\n\nCausas probables\n- Regeneración del motor en la bajada por contrapesos desbalanceados: \"Contrapesos montados en posición incorrecta, desbalance que generaba regeneración en la carrera descendente\" [historial, caso S-014].\n- Tiempo de desaceleración muy corto para la inercia del AIB: \"Tiempo de desaceleración muy corto para la inercia del AIB\" [historial, caso S-002].\n- Ausencia o insuficiencia de resistencia de frenado dinámico frente a regeneración en bajada.\n\nCasos similares del historial\n- Caso S-014: F5 OverVoltage tras cambio de contrapesos; solución corrigiendo posición y balanceo [historial, caso S-014].\n- Caso S-002: F5 al detener pozo por desaceleración corta; solución aumentando tiempo de desaceleración [historial, caso S-002].\n- Caso S-001: Falla en carrera descendente por regeneración y contrapesos desbalanceados sin resistencia de frenado [historial, caso S-001].\n\nVerificaciones\n- Verificar balanceo actual del AIB (contrapesos) según planilla original.\n- Revisar parámetros de desaceleración configurados en el variador para asegurar que sean suficientes para la inercia existente.\n- Confirmar si existe resistencia de frenado dinámica conectada y operativa; evaluar su capacidad frente a la energía regenerada.\n\nAcciones\n- Corregir posición y balanceo del AIB inmediatamente antes de operar nuevamente.\n- Aumentar el tiempo de desaceleración configurado en los parámetros del variador para permitir una disipación controlada de energía.\n- Si persiste, instalar o activar resistencia de frenado dinámica adecuada a la potencia del bus DC y corriente nominal.\n\nEscalar\n- Escalar al supervisor si la falla se repite tras corregir el balanceo y ajustar tiempos.\n- Escalar al especialista en potencia para evaluar reemplazo de placas principales o resistencias de freno si los ajustes no resuelven."
+    },
+    {
+      "id": "E-13",
+      "pregunta": "PowerFlex 753 con falla F4 Undervoltage en la puesta en marcha",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[guarda]",
+        "responder[llm]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "PowerFlex 753 con falla F4 Undervoltage en la puesta en marcha"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "PowerFlex 753 con falla F4 Undervoltage en la puesta en marcha"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[rok-750-pm001-en, p. 307]",
+        "[rok-750-pm001-en, p. 316]",
+        "[historial, caso S-017]",
+        "[historial, caso S-003]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 8,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 3,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.727,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "El bus DC queda cargado tras cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de tocar bornes [rok-750-pm001-en, p. 307].",
+          "citas": [
+            "[rok-750-pm001-en, p. 307]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto de la fuente es un índice del capítulo de solución de problemas y no contiene ninguna instrucción sobre el tiempo de descarga del bus DC ni advertencias para medir antes de tocar los bornes."
+        },
+        {
+          "texto": "El evento F4 \"UnderVoltage\" significa que el voltaje del bus DC cae por debajo del valor configurado en P461 [UnderVltg Level] durante más tiempo de lo programado en P449 [Power Loss Actn], o simplemente porque la tensión de entrada es insuficiente para mantener el bus cargado [rok-750-pm001-en, p. 316].",
+          "citas": [
+            "[rok-750-pm001-en, p. 316]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica que el evento F4 'UnderVoltage' se activa cuando la tensión cae por debajo del umbral, pero no menciona ninguna condición de tiempo programado en P449 ni referencia a mantener el bus cargado como causa alternativa."
+        },
+        {
+          "texto": "2. Si el voltaje se normaliza y no hay falla persistente: resetear la falla siguiendo procedimiento estándar del fabricante (no reiniciar sin confirmar causa) [rok-750-pm001-en, p. 316].",
+          "citas": [
+            "[rok-750-pm001-en, p. 316]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto de la fuente describe las condiciones y acciones para varias fallas específicas (como pérdida de potencia o sobrecarga) pero no menciona el procedimiento de normalización del voltaje ni la instrucción explícita sobre resetear sin reiniciar antes de confirmar la causa."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 4,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.31,
+        "propuesta_s": 13.91,
+        "fidelidad_s": 20.82,
+        "llm_s": 18.05,
+        "router_s": 6.21
+      },
+      "total_s": 59.3,
+      "respuesta": "Seguridad\nAntes de intervenir: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. El bus DC queda cargado tras cortar la alimentación; espere el tiempo de descarga indicado en el manual y mida antes de tocar bornes [rok-750-pm001-en, p. 307].\n\nQué indica\nEl evento F4 \"UnderVoltage\" significa que el voltaje del bus DC cae por debajo del valor configurado en P461 [UnderVltg Level] durante más tiempo de lo programado en P449 [Power Loss Actn], o simplemente porque la tensión de entrada es insuficiente para mantener el bus cargado [rok-750-pm001-en, p. 316].\n\nCausas probables\n• Caída de tensión en la red (arranque directo de otra carga grande) que hace bajar el voltaje del bus DC por debajo del umbral configurado [historial, caso S-017] [rok-750-pm001-en, p. 316].\n• Cortes o bajones en la línea de media tensión (tormenta, falla externa) que provocan F4 al arrancar el equipo [historial, caso S-003].\n\nCasos similares del historial\n[historial, caso S-017]: PowerFlex 753 con F4 UnderVoltage al arrancar otra bomba grande; causa: caída de tensión por arranque directo. Solución: coordinar secuencia de arranque y evaluar capacidad del transformador [historial, caso S-017].\n[historial, caso S-003]: PowerFlex 753 con F4 UnderVoltage tras tormenta; causa: corte en línea de media tensión. Solución: verificar tensión normalizada, resetear y configurar rearranque automático según procedimiento de batería [historial, caso S-003].\n\nVerificaciones\n• Medir voltaje de entrada (L1-L2) con el variador detenido pero alimentado para confirmar si está por debajo del nominal esperado.\n• Revisar parámetro P461 [UnderVltg Level] y comparar con la tensión mínima disponible en planta; ajustar si es necesario según disponibilidad real.\n• Verificar configuración de P449 [Power Loss Actn] (tiempo permitido antes de trip) para asegurar que no sea demasiado corto respecto a las fluctuaciones transitorias del sitio.\n\nAcciones\n1. Asegurar alimentación estable: coordinar secuencia de arranque con otras cargas grandes o derivar la carga problemática si es posible [historial, caso S-017].\n2. Si el voltaje se normaliza y no hay falla persistente: resetear la falla siguiendo procedimiento estándar del fabricante (no reiniciar sin confirmar causa) [rok-750-pm001-en, p. 316].\n3. Configurar rearranque automático si es parte de los procedimientos operativos locales para evitar paradas repetidas por bajones transitorios [historial, caso S-003].\n\nEscalar\n• Si la falla se repite tras corregir secuencias o ajustar P461/P449 y el voltaje medido está dentro del nominal.\n• Cuando sea necesario intervenir con el equipo energizado para medir puntos internos sin instrumentos adecuados de seguridad.\n• Si hay riesgo para integridad del pozo (presión, gas) asociado a la parada no planificada o arranque fallido."
+    },
+    {
+      "id": "E-14",
+      "pregunta": "Qué significa el código de falla 13 Ground Fault en un PowerFlex 755",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[llm]",
+        "responder[guarda]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "Qué significa el código de falla 13 Ground Fault en un PowerFlex 755 F13"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "Qué significa el código de falla 13 Ground Fault en un PowerFlex 755 F13"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[rok-750-pm001-en, p. 317]",
+        "[historial, caso S-016]",
+        "[historial, caso S-007]",
+        "[rok-750-pm001-en, p. 332]",
+        "[historial, caso S-024]",
+        "[rok-750-pm001-en, p. 315]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 9,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 1,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.9,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "El manual indica reemplazar placas o el variador completo. [rok-750-pm001-en, p. 315]",
+          "citas": [
+            "[rok-750-pm001-en, p. 315]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica que el manual de servicio proporciona instrucciones para reemplazar partes, pero no menciona explícitamente la necesidad de reemplazar placas o el variador completo."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 2,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.47,
+        "propuesta_s": 9.83,
+        "fidelidad_s": 18.17,
+        "llm_s": 17.35,
+        "router_s": 5.58
+      },
+      "total_s": 51.4,
+      "respuesta": "Seguridad\nAntes de abrir tableros o tocar bornes: bloqueo y etiquetado (LOTO) y verificación de ausencia de tensión. Variadores: el bus DC queda cargado después de cortar la alimentación; esperar el tiempo de descarga que indique el manual y medir antes de intervenir. Equipos con presión o gas: despresurizar y aislar antes de desarmar. AIB / equipos rotantes: asegurar que no puedan arrancar ni moverse por inercia o contrapesos (guía interna).\n\nQué indica\nEl código 13 \"Ground Fault\" en un PowerFlex 750-Series significa: \"A current path to earth ground greater than 25 % of drive rating has occurred\". [rok-750-pm001-en, p. 317] Esto implica una ruta de corriente hacia tierra mayor al 25% de la calificación del variador.\n\nCausas probables\n*   Falla en el bobinado del motor: \"Motor con humedad en el bobinado después de un período largo fuera de servicio\". [historial, caso S-016]\n*   Cableado dañado o entrada de agua: \"Cable de salida al motor con aislación dañada... ingresaba agua\". [historial, caso S-007]\n*   Falla en la placa principal (menos común): El manual sugiere verificar el aterrizaje (\"Check grounding\") antes de reemplazar placas. [rok-750-pm001-en, p. 332]\n\nCasos similares del historial\nEn un PowerFlex 755 con bomba inyección, la falla F13 Ground Fault se debió a humedad en el bobinado; al secarlo y medir aislación, la unidad funcionó correctamente. [historial, caso S-016] En otro caso sintético de AIB (PowerFlex 700), un motor con bobinado a tierra provocó que la falla reapareciera inmediatamente tras resetearla. [historial, caso S-024]\n\nVerificaciones\n*   Medir aislación del motor: \"Insulation Resistance (IR) test the wiring to motor\". [rok-750-pm001-en, p. 317]\n*   Revisar cableado externo y conexiones a tierra en los bornes de salida.\n*   Verificar si el ambiente está húmedo o hay filtraciones cerca del equipo (casos con lluvia).\n\nAcciones\nSi la medición de aislación es baja, secar el bobinado (\"seco el bobinado con calefactor\") y volver a medir antes de poner en servicio [historial, caso S-016]. Si el cableado está dañado o expuesto al agua, reemplazar el tramo de cable y sellar la caja de conexiones. [historial, caso S-007]\n\nEscalar\nRecomendar escalar si:\n*   La falla se repite después de corregir causas evidentes como humedad temporal (podría indicar daño permanente en bobinado).\n*   El manual indica reemplazar placas o el variador completo. [rok-750-pm001-en, p. 315]\n*   Hace falta intervenir con el equipo energizado para verificar aterrizajes complejos sin LOTO adecuado (riesgo de seguridad)."
+    },
+    {
+      "id": "E-15",
+      "pregunta": "PowerFlex 750: qué es la regulación del bus DC y para qué sirve",
+      "decisiones": [
+        "pedir_datos[llm]",
+        "pedir_datos[llm]",
+        "buscar_historial[guarda]",
+        "buscar_manual[guarda]",
+        "responder[llm]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_historial",
+          "consulta": "PowerFlex 750: qué es la regulación del bus DC y para qué sirve"
+        },
+        {
+          "accion": "buscar_manual",
+          "consulta": "PowerFlex 750: qué es la regulación del bus DC y para qué sirve"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[rok-750-rm002-en, p. 49]",
+        "[rok-750-rm002-en, p. 45]",
+        "[rok-750-rm002-en, p. 47]",
+        "[historial, caso S-013]",
+        "[historial, caso S-015]",
+        "[rok-750-rm002-en, p. 46]",
+        "[rok-750-rm002-en, p. 348]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 9,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 0,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 1.0,
+      "afirmaciones_dudosas": [],
+      "propuesta": {
+        "verificaciones": 3,
+        "descartadas": 1,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.18,
+        "propuesta_s": 15.62,
+        "fidelidad_s": 19.98,
+        "llm_s": 20.73,
+        "router_s": 9.3
+      },
+      "total_s": 65.8,
+      "respuesta": "Seguridad\nAntes de abrir tableros o tocar bornes: bloqueo y etiquetado (LOTO) y verificación de ausencia de tensión. Variadores: el bus DC queda cargado después de cortar la alimentación; esperar el tiempo de descarga que indique el manual y medir antes de intervenir. Equipos con presión o gas: despresurizar y aislar antes de desarmar. AIB / equipos rotantes: asegurar que no puedan arrancar ni moverse por inercia o contrapesos (guía interna).\n\nQué indica\nLa regulación del bus DC es una función para controlar el voltaje en la barra continua durante regeneración, evitando disparos por sobrevoltaje y protegiendo al resistor de frenado. Según [rok-750-rm002-en, p. 49], con un límite de potencia regenerativa a defecto y tiempo de desaceleración de 0.1 s, el variador limita la energía para evitar que el resistor se caliente por consideraciones del ciclo de trabajo; entonces detiene la disparada del transistor DB y cambia a \"Adjust Frequency\" para regular el bus hasta mantener el voltaje bajo el nivel de disparo. Según [rok-750-rm002-en, p. 49], si se abre el límite de potencia regenerativa al 100%, la gráfica muestra exactamente lo mismo que en modo Sensorless Vector.\n\nCausas probables\nSi no hay regulación del bus activa (modo \"Disabled\"), la energía devuelta aumenta el voltaje sin control y dispara por sobrevoltaje según [rok-750-rm002-en, p. 45]. Si se usa un resistor interno y se disipa demasiada potencia, el firmware impide que el transistor DB siga disparándose, haciendo subir el voltaje del bus hasta tripar en sobrevoltaje según [rok-750-rm002-en, p. 47].\n\nCasos similares del historial\n[historial, caso S-013]: Alarma Decel Inhibit por regulación de bus activa limitando la desaceleración; solución: extender tiempo de desaceleración. [historial, caso S-015]: Falla F12 HW OverCurrent al acelerar en PowerFlex 755; causa: tiempo de aceleración muy corto para bomba centrífuga; solución: aumentar tiempo de aceleración y verificar aislación del motor.\n\nVerificaciones\nConfirmar el parámetro [Bus Reg Mode n] (0=Disabled, 1=\"Adjust Freq\", 2=\"Dynamic Brak\") según [rok-750-rm002-en, p. 46]. Verificar si se usa resistor interno o externo y ajustar el \"Regenerative Power Limit\" recomendado en -200.0% para resistores externos según [rok-750-rm002-en, p. 348]. Medir voltaje del bus DC durante desaceleración para confirmar que no supera los umbrales de disparo (ej. >685V DC en modo Disabled).\n\nAcciones\nSi el variador trip por sobrevoltaje con resistor interno: revisar configuración y considerar reemplazo si la disipación es excesiva según [rok-750-rm002-en, p. 47]. Si se usa resistor externo: asegurar que esté dimensionado correctamente y ajustar \"Regenerative Power Limit\" para permitir disipar toda la energía regenerativa según [rok-750-rm002-en, p. 348] y [rok-750-rm002-en, p. 47]. Si el variador es de otro modelo (ej. PowerFlex 700), aclarar que la información corresponde al PowerFlex 750 según los fragmentos citados.\n\nEscalar\nRecomendar escalar si: la falla se repite tras ajustar tiempos o límites; hace falta intervenir con equipo energizado para medir bus DC sin riesgo de descarga; hay riesgo por presión/gas en el pozo; o no se dispone del modelo exacto y parámetros específicos para configurar correctamente la regulación."
+    },
+    {
+      "id": "E-16",
+      "pregunta": "El caudalímetro FLUXUS F532WD no recibe señal y muestra un signo de interrogación detrás del caudal",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[guarda]",
+        "responder[guarda]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "El caudalímetro FLUXUS F532WD no recibe señal y muestra un signo de interrogación detrás del caudal"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "El caudalímetro FLUXUS F532WD no recibe señal y muestra un signo de interrogación detrás del caudal"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[flexim-fluxus-f532wd-es, p. 7]",
+        "[flexim-fluxus-f532wd-es, p. 96]",
+        "[flexim-fluxus-f532wd-es, p. 109]",
+        "[historial, caso S-019]",
+        "[historial, caso S-020]",
+        "[historial, caso S-018]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 12,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 1,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.923,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "Los variadores tienen bus DC cargado tras cortar alimentación; espere al tiempo de descarga indicado antes de medir [flexim-fluxus-f532wd-es, p. 7].",
+          "citas": [
+            "[flexim-fluxus-f532wd-es, p. 7]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto proporcionado solo contiene la introducción y advertencias generales del manual, sin mencionar nada sobre los variadores, el bus DC cargado tras cortar la alimentación ni tiempos de descarga específicos."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 3,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.23,
+        "propuesta_s": 10.3,
+        "fidelidad_s": 23.73,
+        "llm_s": 20.62,
+        "router_s": 6.5
+      },
+      "total_s": 61.4,
+      "respuesta": "Seguridad\nAntes de intervenir en el equipo o tocar bornes: aplique bloqueo y etiquetado (LOTO) y verifique la ausencia de tensión. Los variadores tienen bus DC cargado tras cortar alimentación; espere al tiempo de descarga indicado antes de medir [flexim-fluxus-f532wd-es, p. 7]. Si el equipo tiene presión o gas: despresurice y aísle antes de cualquier acción mecánica (guía interna).\n\nQué indica\nEl caudalímetro no recibe señal útil; visualiza un signo de interrogación detrás del valor medido [flexim-fluxus-f532wd-es, p. 96]. Esto puede deberse a: parámetros incorrectos introducidos (diámetro exterior, espesor de pared o velocidad del sonido) donde errores típicos incluyen ingresar perímetro/radio en lugar de diámetro exterior [flexim-fluxus-f532wd-es, p. 96]; número de trayectorias inadecuado [flexim-fluxus-f532wd-es, p. 96]. También puede ocurrir si la amplificación de señal máxima es mayor que el límite permitido: la magnitud medida no se determina y aparece un signo de interrogación o almohadilla (#) según configuración [flexim-fluxus-f532wd-es, p. 109].\n\nCausas probables\n- Parámetros geométricos incorrectos (diámetro exterior vs perímetro/radio). Cita: \"Errores típicos: el perímetro o el radio ha sido introducido en lugar del diámetro\" [flexim-fluxus-f532wd-es, p. 96].\n- Mal acoplamiento por suciedad/pintura bajo los transductores (caso sintético). Cita: \"Pérdida de señal... Pintura y suciedad debajo de los transductores; mal acoplamiento acústico\" [historial, caso S-019].\n- Perfil de flujo perturbado por proximidad a codos/válvulas que afecta la recepción (caso sintético). Cita: \"Punto de medición demasiado cerca de un codo y una válvula; perfil de flujo perturbado\" [historial, caso S-020].\n\nCasos similares del historial\n[historial, caso S-018]: Síntoma signo de interrogación + LED rojo. Causa: cargó perímetro en vez de diámetro exterior. Solución: corrigió parámetros y reposicionó transductores [historial, caso S-018].\n\nVerificaciones\n- Confirme que los parámetros introducidos sean correctos, especialmente el diámetro exterior de la tubería, espesor de pared y velocidad del sonido del fluido [flexim-fluxus-f532wd-es, p. 96].\n- Verifique el número de trayectorias configurado en el dispositivo [flexim-fluxus-f532wd-es, p. 96].\n- Revise la configuración de \"Amplificación máx.\" en Menú Otros\\Ajustes especiales; seleccione Apagado si no hay limitación deseada o ajuste un valor límite adecuado [flexim-fluxus-f532wd-es, p. 109].\n\nAcciones\n- Reingrese los parámetros geométricos asegurando usar diámetro exterior y espesor de pared correctos [flexim-fluxus-f532wd-es, p. 96].\n- Limpie la superficie bajo los transductores (eliminar pintura/suciedad) y reaplique acoplante antes de reinstalarlos [historial, caso S-019].\n- Si el perfil de flujo es perturbado por accesorios cercanos, reubique el punto de medición respetando tramos rectos aguas arriba/abajo según recomendaciones generales del fabricante (guía interna).\n\nEscalar\nEscalé al supervisor/especialista si: la falla persiste tras corregir parámetros y limpiar acoplamiento; hay riesgo para integridad del pozo o ambiente durante limpieza/reinstalación; o el manual indica reemplazar componentes internos."
+    },
+    {
+      "id": "E-17",
+      "pregunta": "El FLUXUS F532WD mide valores muy distintos a los esperados",
+      "decisiones": [
+        "buscar_historial[llm]",
+        "buscar_manual[llm]",
+        "responder[guarda]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_historial",
+          "consulta": "El FLUXUS F532WD mide valores muy distintos a los esperados"
+        },
+        {
+          "accion": "buscar_manual",
+          "consulta": "FLUXUS F532WD incorrect reading calibration error valores distintos a los esperados"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[flexim-fluxus-f532wd-es, p. 110]",
+        "[flexim-fluxus-f532wd-es, p. 97]",
+        "[historial, caso S-020]",
+        "[historial, caso S-023]",
+        "[flexim-fluxus-f532wd-es, p. 82]",
+        "[flexim-fluxus-f532wd-es, p. 121]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 12,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 0,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 1.0,
+      "afirmaciones_dudosas": [],
+      "propuesta": {
+        "verificaciones": 3,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.4,
+        "propuesta_s": 10.26,
+        "fidelidad_s": 22.58,
+        "llm_s": 21.05,
+        "router_s": 6.84
+      },
+      "total_s": 61.1,
+      "respuesta": "Seguridad\nAntes de abrir tableros o tocar bornes: bloqueo y etiquetado (LOTO) y verificación de ausencia de tensión. Variadores/Equipos electrónicos: el bus DC queda cargado después de cortar la alimentación; esperar el tiempo de descarga que indique el manual y medir antes de intervenir (guía interna). Equipos con presión o gas: despresurizar y aislar antes de desarmar. AIB / equipos rotantes: asegurar que no puedan arrancar ni moverse por inercia o contrapesos (guía interna).\n\nQué indica\nEl manual advierte que en ambientes muy turbulentos pueden aparecer valores atípicos de la velocidad de flujo medida, los cuales afectan todas las magnitudes derivadas y ya no son apropiadas para la integración [flexim-fluxus-f532wd-es, p. 110]. También indica que si la velocidad del sonido en el fluido seleccionada no corresponde con la real, la distancia entre transductores calculada puede ser incorrecta [flexim-fluxus-f532wd-es, p. 97].\n\nCausas probables\n- Flujo turbulento: En ambientes muy turbulentos pueden aparecer valores atípicos de la velocidad de flujo medida que afectan todas las magnitudes derivadas [flexim-fluxus-f532wd-es, p. 110].\n- Configuración incorrecta del fluido: Un fluido con una velocidad del sonido incorrecta ha sido seleccionado, lo que lleva a cálculos erróneos de distancia entre transductores [flexim-fluxus-f532wd-es, p. 97].\n- Perfil de flujo perturbado por ubicación: El punto de medición está demasiado cerca de un codo o válvula (caso similar documenta lectura inestable con saltos grandes en este escenario) [historial, caso S-020].\n\nCasos similares del historial\n[historial, caso S-023]: Síntoma: La salida de corriente 4-20 mA no llega al sistema aunque el display mide bien. Causa: Salida mal configurada después de cambiar el transmisor [historial, caso S-023].\n\nVerificaciones\n1. Verificar si la velocidad del sonido seleccionada corresponde con la real en el fluido actual; las velocidades guardadas sirven solo como valores orientativos [flexim-fluxus-f532wd-es, p. 97].\n2. Revisar la configuración de la salida (4...20 mA o frecuencia) y asegurar que los rangos introducidos sean válidos (>10% del valor máximo permitido) [flexim-fluxus-f532wd-es, p. 82] [flexim-fluxus-f532wd-es, p. 121].\n3. Inspeccionar la ubicación física: confirmar que hay tramos rectos suficientes aguas arriba y abajo para evitar perfiles de flujo perturbados por codos o válvulas (antecedente en caso S-020) [historial, caso S-020].\n\nAcciones\n- Si el entorno es muy turbulento, introduzca un límite de velocidad de flujo en modo ExpertUser y seleccione Personalizado para ignorar valores atípicos que sobrepasen dicho valor [flexim-fluxus-f532wd-es, p. 110].\n- Ajuste la configuración de salida (Salidas\\...\\Valores) asegurando que el rango sea válido; si es \"Otro rango\", introduzca Salida MIN y MAX correctamente [flexim-fluxus-f532wd-es, p. 82] [historial, caso S-023].\n- Si la ubicación del sensor está cerca de accesorios (codos/válvulas), reubíquelo respetando los tramos rectos recomendados aguas arriba y abajo según el antecedente resuelto en campo [historial, caso S-020].\n\nEscalar\nRecomendar escalar al supervisor o especialista si: la falla se repite después de corregir configuración y ubicación; hay riesgo para integridad del pozo (presión/gas); o la evidencia no permite un diagnóstico confiable sin acceso a datos internos del transmisor."
+    },
+    {
+      "id": "E-18",
+      "pregunta": "En el FLUXUS F532WD se borran la fecha, la hora y los valores al apagarlo",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[guarda]",
+        "responder[llm]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "En el FLUXUS F532WD se borran la fecha, la hora y los valores al apagarlo"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "En el FLUXUS F532WD se borran la fecha, la hora y los valores al apagarlo"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[flexim-fluxus-f532wd-es, p. 96]",
+        "[flexim-fluxus-f532wd-es, p. 127]",
+        "[historial, caso S-021]",
+        "[flexim-fluxus-f532wd-es, p. 73]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 9,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 3,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.75,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "Recuerde que el bus DC del variador (si aplica) queda cargado; espere al tiempo de descarga indicado antes de tocar bornes [flexim-fluxus-f532wd-es, p. 96].",
+          "citas": [
+            "[flexim-fluxus-f532wd-es, p. 96]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto proporcionado trata sobre problemas con la medición, fechas incorrectas y configuraciones del transmisor, pero no menciona nada sobre el bus DC cargado ni los tiempos de descarga antes de tocar bornes."
+        },
+        {
+          "texto": "Tras reemplazo: reinicie el equipo y verifique que fecha/hora se mantengan al apagarlo [flexim-fluxus-f532wd-es, p. 96].",
+          "citas": [
+            "[flexim-fluxus-f532wd-es, p. 96]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica que si la fecha y hora son incorrectas tras reiniciar, se debe reemplazar la batería, pero no menciona el procedimiento de verificar su retención después del apagado como parte normal post-reemplazo."
+        },
+        {
+          "texto": "Si tras reemplazar la batería los valores siguen borrándose o la fecha/hora no se mantienen: escalar al especialista de Flexim para revisión del módulo de alimentación interna [flexim-fluxus-f532wd-es, p. 96].",
+          "citas": [
+            "[flexim-fluxus-f532wd-es, p. 96]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica que si la fecha/hora se borran o los valores son incorrectos, debe reemplazarse la batería de almacenamiento de datos y solo menciona contactar a Flexim para una salida defectuosa, sin instruir sobre escalar al especialista tras el cambio de batería."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 6,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.25,
+        "propuesta_s": 17.28,
+        "fidelidad_s": 22.47,
+        "llm_s": 18.25,
+        "router_s": 6.25
+      },
+      "total_s": 64.5,
+      "respuesta": "Seguridad\nAntes de intervenir en el equipo: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. Recuerde que el bus DC del variador (si aplica) queda cargado; espere al tiempo de descarga indicado antes de tocar bornes [flexim-fluxus-f532wd-es, p. 96].\n\nQué indica\n- La pérdida de fecha/hora y borrado de valores tras apagarlo indica que la batería de almacenamiento de datos está agotada: \"Si los valores de medición son borrados... la batería de almacenamiento de datos debe ser reemplazada\" [flexim-fluxus-f532wd-es, p. 96].\n- Confirme en el menú Almacenamiento\\Memoria val. medión\\Info memoria valores si aparece \"Llena (fecha)\" o similar; esto solo se muestra cuando la medición está arrancada y la memoria activada [flexim-fluxus-f532wd-es, p. 127].\n\nCausas probables\n- Batería de respaldo interna agotada: \"La fecha y la hora son incorrectas... si los valores de medición son borrados, la batería de almacenamiento de datos debe ser reemplazada\" [flexim-fluxus-f532wd-es, p. 96].\n- Caso similar documentado: \"Síntoma: La fecha y la hora del caudalímetro se borran cada vez que se corta la energía. Causa: Batería de respaldo de datos agotada\" [historial, caso S-021].\n\nCasos similares del historial\n[historial, caso S-021]: Síntoma: La fecha y la hora del caudalímetro se borran cada vez que se corta la energía. Causa: Batería de respaldo de datos agotada. Solución: Se reemplazó la batería de almacenamiento de datos del transmisor [historial, caso S-021].\n\nVerificaciones\n- Revise en el menú Almacenamiento\\Memoria val. medión\\Info memoria valores si la visualización \"Activado\" indica que la memoria está activa y si aparece alguna advertencia de llenado [flexim-fluxus-f532wd-es, p. 127].\n- Confirme que no haya sido realizada una inicialización reciente (HotCode 909000) que restablezca ajustes; durante la inicialización se verifica el bloqueo de teclado y aparecen diálogos para ajustar fecha/hora [flexim-fluxus-f532wd-es, p. 73].\n\nAcciones\n- Reemplace la batería de almacenamiento de datos del transmisor siguiendo el procedimiento del fabricante (no inventado en los fragmentos).\n- Tras reemplazo: reinicie el equipo y verifique que fecha/hora se mantengan al apagarlo [flexim-fluxus-f532wd-es, p. 96].\n- Si la memoria de valores estaba llena antes del fallo, acceda a Almacenamiento\\Memoria val. medión\\Borrar valor. medión para limpiarla si es necesario (solo si hay confirmación operativa) [flexim-fluxus-f532wd-es, p. 127].\n\nEscalar\n- Si tras reemplazar la batería los valores siguen borrándose o la fecha/hora no se mantienen: escalar al especialista de Flexim para revisión del módulo de alimentación interna [flexim-fluxus-f532wd-es, p. 96]."
+    },
+    {
+      "id": "E-19",
+      "pregunta": "La pantalla del FLUXUS F532WD no funciona o falla repetidamente",
+      "decisiones": [
+        "buscar_manual[llm]",
+        "buscar_historial[guarda]",
+        "responder[guarda]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_manual",
+          "consulta": "La pantalla del FLUXUS F532WD no funciona o falla repetidamente"
+        },
+        {
+          "accion": "buscar_historial",
+          "consulta": "La pantalla del FLUXUS F532WD no funciona o falla repetidamente"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[flexim-fluxus-f532wd-es, p. 25]",
+        "[flexim-fluxus-f532wd-es, p. 95]",
+        "[flexim-fluxus-f532wd-es, p. 6]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 10,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 2,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.833,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "Confirme que los tornillos de la carcasa estén flojos y abra la tapa siguiendo las instrucciones de apertura [flexim-fluxus-f532wd-es, p. 6].",
+          "citas": [
+            "[flexim-fluxus-f532wd-es, p. 6]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto proporcionado solo muestra el índice y la portada del manual, sin incluir las instrucciones sobre los tornillos flojos ni cómo abrir la tapa."
+        },
+        {
+          "texto": "2. Mida el voltaje en los bornes y compárelo con lo indicado en la placa de características; corrija cualquier desviación [flexim-fluxus-f532wd-es, p. 95].",
+          "citas": [
+            "[flexim-fluxus-f532wd-es, p. 95]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto indica verificar la tensión en los bornes para confirmar que es adecuada, pero no instruye explícitamente a medir el voltaje y compararlo con la placa de características antes de corregir desviaciones."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 2,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.23,
+        "propuesta_s": 7.65,
+        "fidelidad_s": 21.18,
+        "llm_s": 18.29,
+        "router_s": 5.99
+      },
+      "total_s": 53.3,
+      "respuesta": "Seguridad\nAntes de abrir la carcasa o tocar bornes: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. El manual advierte que el contacto con piezas bajo tensión puede causar choques, arcos eléctricos y daños al instrumento [flexim-fluxus-f532wd-es, p. 25].\n\nQué indica\nEl problema se clasifica como \"La pantalla no funciona o falla repetidamente\" en la sección de resolución de problemas del manual [flexim-fluxus-f532wd-es, p. 95]. Las causas potenciales son: ajustes incorrectos de contraste, tensión inadecuada en los bornes, defecto en transductores o componentes internos, o conexión USB que apaga el fondo (si aplica) [flexim-fluxus-f532wd-es, p. 95].\n\nCausas probables\n- Ajuste incorrecto de contraste: Pruebe introduciendo el HotCode 555000 para poner la pantalla a medio contraste [flexim-fluxus-f532wd-es, p. 95].\n- Tensión inadecuada: Verifique que una tensión adecuada esté conectada en los bornes y consulte la placa de características debajo del lado derecho exterior de la regleta de bornes para confirmar el voltaje previsto [flexim-fluxus-f532wd-es, p. 95].\n- Componente defectuoso (transductores o transmisor): Si la fuente es correcta pero persisten los fallos, los transductores y el transmisor deben ser enviados a Flexim para reparación [flexim-fluxus-f532wd-es, p. 95].\n\nCasos similares del historial\nNo hay casos en el historial que describan específicamente una pantalla no funcional; sin embargo, existen precedentes de pérdida de datos por batería agotada (caso S-021) o configuraciones erróneas tras cambios de hardware (caso S-023), lo cual sugiere verificar la integridad del sistema interno antes de enviar el equipo.\n\nVerificaciones\n- Confirme que los tornillos de la carcasa estén flojos y abra la tapa siguiendo las instrucciones de apertura [flexim-fluxus-f532wd-es, p. 6].\n- Remueva las láminas de protección en la ventana de la tapa (interior/exterior) y pantalla antes de inspeccionar visualmente el estado del transmisor [flexim-fluxus-f532wd-es, p. 25].\n\nAcciones\n1. Intente restablecer el contraste con el código HotCode 555000 si la imagen es ilegible pero encendida [flexim-fluxus-f532wd-es, p. 95].\n2. Mida el voltaje en los bornes y compárelo con lo indicado en la placa de características; corrija cualquier desviación [flexim-fluxus-f532wd-es, p. 95].\n3. Si la tensión es correcta pero falla persiste (transductores o componentes defectuosos), prepare el equipo para su envío a Flexim según lo indicado en las instrucciones de resolución de problemas [flexim-fluxus-f532wd-es, p. 95].\n\nEscalar\n- Escalar al supervisor o especialista si la pantalla falla repetidamente tras verificar tensión y contraste.\n- Escalar inmediatamente si se confirma daño interno (transductores/transmisor defectuosos) que requiere envío a fábrica [flexim-fluxus-f532wd-es, p. 95]."
+    },
+    {
+      "id": "E-20",
+      "pregunta": "El FLUXUS F532WD marca caudal demasiado alto, sospecho gas en la tubería",
+      "decisiones": [
+        "buscar_historial[llm]",
+        "buscar_manual[llm]",
+        "responder[llm]"
+      ],
+      "consultas": [
+        {
+          "accion": "buscar_historial",
+          "consulta": "El FLUXUS F532WD marca caudal demasiado alto, sospecho gas en la tubería"
+        },
+        {
+          "accion": "buscar_manual",
+          "consulta": "FLUXUS F532WD high flow gas air bubble troubleshooting manual"
+        }
+      ],
+      "evidencia_relevante": true,
+      "citas_validas": [
+        "[flexim-fluxus-f532wd-es, p. 97]",
+        "[historial, caso S-018]",
+        "[historial, caso S-020]",
+        "[flexim-fluxus-f532wd-es, p. 151]",
+        "[historial, caso S-019]"
+      ],
+      "citas_invalidas": [],
+      "cita_pagina_esperada": true,
+      "fidelidad": {
+        "respaldada": 12,
+        "cita_corregida": 0,
+        "parcial": 0,
+        "no_respaldada": 2,
+        "no_verificable": 0,
+        "cita_invalida": 0
+      },
+      "tasa_respaldada": 0.857,
+      "afirmaciones_dudosas": [
+        {
+          "texto": "Si confirma presencia de gas: considere instalar separador o purgador antes del caudalímetro; no confíe en lecturas con fase gaseosa presente [flexim-fluxus-f532wd-es, p. 97].",
+          "citas": [
+            "[flexim-fluxus-f532wd-es, p. 97]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto explica las consecuencias técnicas y soluciones para lecturas incorrectas causadas por la presencia de gas, pero no menciona explícitamente la recomendación de instalar un separador o purgador antes del caudalímetro."
+        },
+        {
+          "texto": "No se disponga del análisis de composición del fluido para descartar fase gaseosa [flexim-fluxus-f532wd-es, p. 97].",
+          "citas": [
+            "[flexim-fluxus-f532wd-es, p. 97]"
+          ],
+          "citas_originales": [],
+          "veredicto": "no_respaldada",
+          "faltantes": [],
+          "motivo": "El texto describe causas y soluciones para errores en la medición debido a la presencia de gas, pero no menciona el análisis de composición del fluido como un paso necesario."
+        }
+      ],
+      "propuesta": {
+        "verificaciones": 4,
+        "descartadas": 0,
+        "origen": "llm"
+      },
+      "espera_aprobacion": true,
+      "tiempos": {
+        "retrieve_s": 0.42,
+        "propuesta_s": 14.78,
+        "fidelidad_s": 27.26,
+        "llm_s": 21.95,
+        "router_s": 6.67
+      },
+      "total_s": 71.1,
+      "respuesta": "Seguridad\nAntes de intervenir en el equipo o la tubería: aplique bloqueo y etiquetado (LOTO) y verifique ausencia de tensión. Si hay presión residual o gas disuelto, despresurice y aísle antes de cualquier acción mecánica (guía interna). Cuidado con superficies calientes o bajo tensión eléctrica tras desconectar alimentación (guía interna).\n\nQué indica\nEl manual indica que si la señal es muy pequeña u oscila alrededor de cero puede haber gas en la tubería, lo cual hace que el caudal medido sea demasiado alto porque se mide tanto volumen de gas como líquido [flexim-fluxus-f532wd-es, p. 97]. También señala que un valor límite superior introducido para velocidad de flujo demasiado bajo ignora mediciones válidas y marca totalizadores bajos [flexim-fluxus-f532wd-es, p. 97], o bien un caudal de corte demasiado alto pone a cero velocidades bajas (valor preajustado: 2.5 cm/s) [flexim-fluxus-f532wd-es, p. 97].\n\nCausas probables\n- Presencia real de gas en la tubería que eleva artificialmente el caudal reportado [flexim-fluxus-f532wd-es, p. 97].\n- Límite superior de velocidad configurado demasiado bajo, ignorando lecturas válidas y generando valores bajos aparentes [flexim-fluxus-f532wd-es, p. 97].\n- Caudal de corte mal ajustado (por defecto 2.5 cm/s) que anula mediciones en régimen normal si el umbral está muy alto [flexim-fluxus-f532wd-es, p. 97].\n\nCasos similares del historial\n[historial, caso S-018]: Lectura errónea por configuración incorrecta de parámetros geométricos (perímetro vs diámetro exterior) que afectaba la validez de las mediciones [historial, caso S-018].\n[historial, caso S-020]: Inestabilidad en lectura debido a perfil de flujo perturbado cerca de codos o válvulas; solución: reubicar punto de medición con tramos rectos adecuados [historial, caso S-020].\n\nVerificaciones\n1. Revise si hay gas segregado visualmente o mediante análisis de composición del fluido en línea (guía interna).\n2. Comprate los valores configurados para \"Límite vel. de flujo\" y \"Caudal de corte\" en el menú Parámetros → Caudal de corte / Límite vel. de flujo [1] [flexim-fluxus-f532wd-es, p. 151].\n3. Confirme que los parámetros geométricos (diámetro tubería, espesor pared) sean correctos; un error aquí invalida toda medición [historial, caso S-018].\n4. Verifique la calidad del acoplamiento entre transductores y superficie de la cañería para descartar mal contacto que distorsione señales [historial, caso S-019].\n\nAcciones\n- Ajuste el valor límite superior de velocidad de flujo a un rango adecuado al proceso actual si está demasiado bajo.\n- Reduzca el \"Caudal de corte\" por debajo del 2.5 cm/s preajustado si se requieren mediciones en bajas velocidades [flexim-fluxus-f532wd-es, p. 97].\n- Si confirma presencia de gas: considere instalar separador o purgador antes del caudalímetro; no confíe en lecturas con fase gaseosa presente [flexim-fluxus-f532wd-es, p. 97].\n- Limpie la superficie bajo los transductores y reaplique acoplante si hay pintura/suciedad que afecte el acústico [historial, caso S-019].\n\nEscalar\nEscalé al supervisor o especialista cuando:\n- La falla persista tras ajustar límites de velocidad/caudal y confirmar ausencia de gas.\n- Sea necesario intervenir con equipo presurizado o bajo tensión sin procedimientos especiales (guía interna).\n- No se disponga del análisis de composición del fluido para descartar fase gaseosa [flexim-fluxus-f532wd-es, p. 97]."
+    }
+  ]
+}
