@@ -206,20 +206,20 @@ artifacts/      reportes de evaluación; estado/ y ordenes/ (locales, no version
 - [x] Aprobación humana (HITL) con orden de trabajo simulada + estado persistente en SQLite (hito 3)
 - [x] Índice híbrido (BM25 + RRF) medido contra denso; re-ranker no incorporado (ver Resultados)
 - [x] Fidelidad por afirmación (chequeo léxico + juez LLM opcional)
-- [x] Evaluación: 20 preguntas con doc + página esperados (borrador, pendiente de revisión)
+- [x] Evaluación: 20 preguntas con doc + página esperados, revisadas contra los manuales
 - [x] Búsqueda web restringida a una allowlist, vía MCP (opcional, apagada por defecto)
 - [ ] OCR de escaneados y corpus completo (opcional)
 
 ## Resultados (corpus demo, 21/11)
 
-Set de evaluación: 20 preguntas de troubleshooting sobre los manuales públicos (PowerFlex 700 / 750, FLUXUS F532WD) con documento y página esperados (`data/eval/preguntas.jsonl`, **borrador pendiente de revisión**).
+Set de evaluación: 20 preguntas de troubleshooting sobre los manuales públicos (PowerFlex 700 / 750, FLUXUS F532WD) con documento y página esperados (`data/eval/preguntas.jsonl`). Se revisaron una por una contra el texto de cada página (`scripts/ficha_revision.py`): ninguna página esperada estaba mal, pero se agregó la página equivalente del manual en español en las preguntas del PowerFlex 700 que solo aceptaban la versión en inglés, y se ampliaron los rangos de las dos preguntas de regulación de bus hasta el final de su sección.
 
 **Retrieval** (`scripts/evaluar_retrieval.py` → `artifacts/eval_retrieval.json`; "+fallas" = si la consulta trae código de falla, primero se busca en las secciones de troubleshooting del catálogo):
 
 | Variante | hit@1 | hit@3 | hit@10 | MRR@10 |
 |---|---|---|---|---|
 | denso (hito 1) | 0.30 | 0.35 | 0.55 | 0.35 |
-| BM25 | 0.20 | 0.40 | 0.70 | 0.34 |
+| BM25 | 0.25 | 0.45 | 0.70 | 0.37 |
 | híbrido (RRF) | 0.35 | 0.45 | 0.55 | 0.41 |
 | **híbrido + fallas** (default) | **0.60** | **0.80** | **0.95** | **0.72** |
 | con la consulta reescrita por el router | 0.50 | 0.80 | 0.90 | 0.65 |
@@ -234,20 +234,20 @@ El filtro por metadatos del catálogo es lo que más mueve la aguja (las tablas 
 
 Entra en VRAM (embeddings + re-ranker: 2,3 GB de pico medidos; sumado al LLM de 4B se estima ~6,5 GB, no se midió en simultáneo), pero **empeora el orden**: prefiere páginas en el mismo idioma que la pregunta y con texto corrido (por ejemplo, una página general del manual en español) y baja las tablas de códigos en inglés, donde el código es un número en una celda; justo las páginas que responden (E-02, E-07, E-13). BM25 y la prioridad a las secciones de fallas ya resuelven ese caso. Queda disponible como opción (`RERANKER`) para otros corpus.
 
-Las dos últimas filas usan las consultas que escribió el router en una corrida del agente (temperatura 0, `--consultas-router`), así la comparación no depende del ruido del LLM. **La reescritura del router recupera peor que la pregunta del técnico** (MRR 0.65 vs. 0.72): agrega términos en inglés que a veces ayudan (E-11, E-12) y a veces desvían (E-17, E-20). Por eso `buscar_manual` busca con las dos y las fusiona por RRF: recupera el hit@10 (0.95) sin perder los casos donde el router ayuda. Darle más peso a la pregunta original sube el MRR a 0.70, pero con 20 preguntas sin revisar no se ajustaron pesos.
+Las dos últimas filas usan las consultas que escribió el router en una corrida del agente (temperatura 0, `--consultas-router`), así la comparación no depende del ruido del LLM. **La reescritura del router recupera peor que la pregunta del técnico** (MRR 0.65 vs. 0.72): agrega términos en inglés que a veces ayudan (E-11, E-12) y a veces desvían (E-17, E-20). Por eso `buscar_manual` busca con las dos y las fusiona por RRF: recupera el hit@10 (0.95) sin perder los casos donde el router ayuda. Darle más peso a la pregunta original sube el MRR a 0.70, pero con 20 preguntas no se ajustaron pesos (sería sobreajustar al set).
 
-**Agente de punta a punta** (`scripts/evaluar_agente.py` → `artifacts/eval_agente.json`, qwen3.5:4b, juez LLM activado). Corrida 1: base; corrida 2: + lista explícita de citas permitidas en el prompt; corrida 3 (actual): + fusión de consultas y corrección de citas corridas.
+**Agente de punta a punta** (`scripts/evaluar_agente.py` → `artifacts/eval_agente.json`, qwen3.5:4b, juez LLM activado). Corrida 1: base; corrida 2: + lista explícita de citas permitidas en el prompt; corrida 3: + fusión de consultas y corrección de citas corridas; corrida 4 (actual): mismo código, con el set de evaluación revisado.
 
-| Métrica | Corrida 1 | Corrida 2 | Corrida 3 (actual) |
-|---|---|---|---|
-| La evidencia recuperada incluye la página esperada | 80 % | 85 % | 90 % |
-| La respuesta cita la página esperada | 70 % | 65 % | 80 % |
-| Afirmaciones con cita respaldadas por la fuente | 68 % (167/246) | 67 % (151/225) | 72 % (178/248) |
-| … contando las citas corregidas | — | — | 73 % (+2) |
-| Afirmaciones no respaldadas / que citan una página no recuperada | 48 / 22 | 43 / 27 | 47 / 12 |
-| Respuestas con al menos una cita inválida | 8 / 20 | 5 / 20 | 4 / 20 |
-| Propuestas que llegan a aprobación / verificaciones descartadas | 20 / 16 | 19 / 13 | 20 / 9 |
-| Tiempo medio por consulta (router + respuesta + propuesta + juez) | 41 s | 39 s | 41 s |
+| Métrica | Corrida 1 | Corrida 2 | Corrida 3 | Corrida 4 (actual) |
+|---|---|---|---|---|
+| La evidencia recuperada incluye la página esperada | 80 % | 85 % | 90 % | 90 % |
+| La respuesta cita la página esperada | 70 % | 65 % | 80 % | 80 % |
+| Afirmaciones con cita respaldadas por la fuente | 68 % (167/246) | 67 % (151/225) | 72 % (178/248) | 72 % (152/210) |
+| … contando las citas corregidas | — | — | 73 % (+2) | 75 % (+6) |
+| Afirmaciones no respaldadas / que citan una página no recuperada | 48 / 22 | 43 / 27 | 47 / 12 | 40 / 4 |
+| Respuestas con al menos una cita inválida | 8 / 20 | 5 / 20 | 4 / 20 | 3 / 20 |
+| Propuestas que llegan a aprobación / verificaciones descartadas | 20 / 16 | 19 / 13 | 20 / 9 | 19 / 11 |
+| Tiempo medio por consulta (router + respuesta + propuesta + juez) | 41 s | 39 s | 41 s | 38 s |
 
 **Variación entre corridas:** con la misma configuración salvo la fusión, otra corrida dio 80 % de afirmaciones respaldadas; la tasa oscila entre ~67 % y ~80 % de una corrida a otra (temperatura 0.2, 20 preguntas). Por eso la fusión se midió en el retrieval con consultas fijas (tabla de arriba) y no con esta tabla. Lectura: el agente encuentra y cita la página correcta en la mayoría de los casos, pero **entre 1 de cada 5 y 1 de cada 3 afirmaciones del modelo 4B no están respaldadas por la página que citan** (mezcla páginas, agrega consejos genéricos, desplaza el número de página). Por eso el chequeo por afirmación se muestra al técnico y la propuesta que va a aprobación solo conserva verificaciones con respaldo.
 
@@ -274,6 +274,6 @@ Lectura: el 9B **casi no inventa citas** (de 12–27 citas a páginas no recuper
 - El modelo por defecto (4B) produce afirmaciones no respaldadas (20–33 % según el juez y la corrida): el chequeo de fidelidad las marca y corrige solo las citas corridas; no reescribe el contenido. El 9B elimina casi todas las citas inventadas pero no baja la tasa de afirmaciones sin respaldo (ver Resultados).
 - El chequeo léxico solo detecta términos clave inventados (códigos, parámetros, valores); las frases sin esos términos necesitan el juez LLM (`FIDELIDAD_LLM=true`), que suma latencia.
 - Qdrant local no admite dos procesos a la vez: no se puede correr el agente mientras corre la evaluación (el agente lo avisa).
-- El set de evaluación y el historial sintético son borradores: falta la revisión de un técnico.
+- El set de evaluación se revisó contra el texto de los manuales, pero son 20 preguntas sobre 3 equipos: alcanza para comparar variantes, no para estimar el desempeño general. El historial sintético sigue sin revisión de un técnico.
 - Búsqueda web: sin `BRAVE_API_KEY` se usa DuckDuckGo, que limita a los clientes automáticos (en las pruebas respondió con su página anti-bot y sin resultados); cuando pasa, la tool lo avisa y el agente sigue sin web. Con la API de Brave el límite es el del plan contratado. Los resultados son resúmenes del buscador, no el contenido verificado de la página.
 - La calidad depende de la cobertura del corpus: hoy faltan, por ejemplo, el manual del VDF WEG CFW900 y el del controlador Lufkin SAM.

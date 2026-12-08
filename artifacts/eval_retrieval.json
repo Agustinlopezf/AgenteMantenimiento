@@ -1,9 +1,9 @@
 {
-  "fecha": "2026-11-23T23:04:05+00:00",
+  "fecha": "2026-12-08T15:23:15+00:00",
   "corpus": "demo",
   "embedding_model": "BAAI/bge-m3",
   "n_preguntas": 20,
-  "preguntas_revisadas": 0,
+  "preguntas_revisadas": 20,
   "metricas": {
     "hibrido": {
       "hit@1": 0.35,
@@ -29,16 +29,16 @@
     "denso+fallas": {
       "hit@1": 0.4,
       "hit@3": 0.65,
-      "hit@6": 0.65,
-      "hit@10": 0.85,
-      "mrr@10": 0.533
+      "hit@6": 0.7,
+      "hit@10": 0.9,
+      "mrr@10": 0.55
     },
     "bm25": {
-      "hit@1": 0.2,
-      "hit@3": 0.4,
+      "hit@1": 0.25,
+      "hit@3": 0.45,
       "hit@6": 0.55,
       "hit@10": 0.7,
-      "mrr@10": 0.344
+      "mrr@10": 0.373
     },
     "bm25+fallas": {
       "hit@1": 0.4,
@@ -62,6 +62,18 @@
       "mrr@10": 0.658
     }
   },
+  "latencia_ms_por_pregunta": {
+    "hibrido": 129.1,
+    "hibrido+fallas": 130.9,
+    "denso": 115.3,
+    "denso+fallas": 122.0,
+    "bm25": 2.6,
+    "bm25+fallas": 2.1,
+    "router": 127.3,
+    "router+pregunta": 256.8
+  },
+  "reranker": null,
+  "vram_pico_mb": 1092,
   "detalle": [
     {
       "id": "E-01",
@@ -686,7 +698,7 @@
     {
       "id": "E-03",
       "variante": "denso+fallas",
-      "rango": 3,
+      "rango": 2,
       "top3": [
         "rok-pflex-um-es p119",
         "rok-pflex-um-es p123",
@@ -736,7 +748,7 @@
     {
       "id": "E-08",
       "variante": "denso+fallas",
-      "rango": null,
+      "rango": 6,
       "top3": [
         "rok-20b-um001-en p81",
         "rok-20b-um001-en p87",
@@ -976,7 +988,7 @@
     {
       "id": "E-12",
       "variante": "bm25",
-      "rango": 4,
+      "rango": 3,
       "top3": [
         "rok-750-pm001-en p96",
         "rok-750-pm001-en p540",
@@ -986,7 +998,7 @@
     {
       "id": "E-13",
       "variante": "bm25",
-      "rango": 2,
+      "rango": 1,
       "top3": [
         "rok-750-pm001-en p470",
         "rok-750-pm001-en p462",
