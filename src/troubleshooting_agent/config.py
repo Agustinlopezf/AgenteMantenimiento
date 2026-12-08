@@ -6,7 +6,7 @@ Las variables ya definidas en el entorno tienen prioridad sobre el `.env`.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -33,6 +33,7 @@ class Settings:
     embedding_model: str
     use_qdrant: bool
     corpus: str
+    web_search: bool
     web_search_allowlist: tuple[str, ...]
     data_dir: Path
     chunk_size: int
@@ -47,6 +48,9 @@ class Settings:
     state_db: Path
     ordenes_dir: Path
     fidelidad_llm: bool
+    brave_api_key: str | None = field(default=None, repr=False)  # nunca se imprime
+    reranker: str | None = None  # modelo cross-encoder; None = sin re-ranker
+    reranker_candidatos: int = 20
 
     @property
     def raw_dir(self) -> Path:
@@ -109,6 +113,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
         embedding_model=env("EMBEDDING_MODEL", "BAAI/bge-m3"),
         use_qdrant=_bool(env("USE_QDRANT", "true")),
         corpus=corpus,
+        web_search=_bool(env("WEB_SEARCH", "false")),
         web_search_allowlist=allowlist,
         data_dir=_ruta(env("DATA_DIR", "data")),
         chunk_size=chunk_size,
@@ -123,4 +128,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
         state_db=_ruta(env("STATE_DB", "artifacts/estado/checkpoints.sqlite")),
         ordenes_dir=_ruta(env("ORDENES_DIR", "artifacts/ordenes")),
         fidelidad_llm=_bool(env("FIDELIDAD_LLM", "false")),
+        brave_api_key=(env("BRAVE_API_KEY") or "").strip() or None,
+        reranker=(env("RERANKER") or "").strip() or None,
+        reranker_candidatos=int(env("RERANKER_CANDIDATOS", "20")),
     )

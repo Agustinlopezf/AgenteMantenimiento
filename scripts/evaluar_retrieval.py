@@ -6,6 +6,14 @@ Para cada pregunta usa el mismo camino que el agente: identifica el equipo y lla
 `buscar_manual` (filtro por clase + modelo, con fallback a clase). Un resultado es
 relevante si coincide el doc_id y la página cae en el rango esperado.
 
+Con --consultas-router <eval_agente.json> agrega dos variantes (híbrido + fallas) con
+la consulta que escribió el router en esa corrida del agente: "router" sola y
+"router+pregunta" (fusión RRF con la pregunta original, como hace el agente). Así se
+mide la fusión sin el ruido del LLM: las consultas quedan fijas.
+
+Con --reranker <modelo> agrega las mismas variantes de híbrido + fallas con un
+cross-encoder que reordena los candidatos (y mide latencia y VRAM).
+
 Métricas: hit@k (hay al menos un relevante en el top k) y MRR@10.
 Salida: artifacts/eval_retrieval.json (+ tabla en la terminal).
 """
@@ -29,6 +37,15 @@ from troubleshooting_agent.retrieval.retriever import MODOS, Retriever, Retrieve
 from troubleshooting_agent.retrieval.store import Hit, abrir_store
 
 KS = (1, 3, 6, 10)
+
+
+def _vram_pico_mb() -> float | None:
+    try:
+        import torch
+
+        return round(torch.cuda.max_memory_allocated() / 2**20) if torch.cuda.is_available() else None
+    except ImportError:
+        return None
 
 
 def leer_preguntas(path: Path, corpus: str) -> list[dict]:
@@ -59,7 +76,16 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--preguntas", type=Path, default=REPO_ROOT / "data" / "eval" / "preguntas.jsonl")
     ap.add_argument("--salida", type=Path, default=REPO_ROOT / "artifacts" / "eval_retrieval.json")
+    ap.add_argument("--consultas-router", type=Path, help="eval_agente.json con las consultas del router")
+    ap.add_argument("--reranker", help="modelo cross-encoder a comparar (ej. BAAI/bge-reranker-v2-m3)")
+    ap.add_argument("--candidatos", type=int, default=20, help="candidatos que reordena el re-ranker")
     args = ap.parse_args(argv)
+    consultas_router: dict[str, str] = {}
+    if args.consultas_router:
+        for d in json.loads(args.consultas_router.read_text(encoding="utf-8"))["detalle"]:
+            manual = [c["consulta"] for c in d.get("consultas") or [] if c["accion"] == "buscar_manual"]
+            if manual:
+                consultas_router[d["id"]] = manual[0]
 
     settings = load_settings()
     preguntas = leer_preguntas(args.preguntas, settings.corpus)
@@ -77,25 +103,43 @@ def main(argv: list[str] | None = None) -> int:
     resultados: dict[str, dict] = {}
     detalle: list[dict] = []
     # variante: modo de retrieval × priorizar secciones de fallas cuando hay código
-    variantes = [(m, p) for m in MODOS for p in (False, True)]
-    for modo, priorizar in variantes:
-        nombre = modo + ("+fallas" if priorizar else "")
+    # (modo, priorizar fallas, consulta: None=pregunta | "router" | "router+pregunta", re-ranker)
+    variantes = [(m, p, None, False) for m in MODOS for p in (False, True)]
+    if consultas_router:
+        variantes += [("hibrido", True, "router", False), ("hibrido", True, "router+pregunta", False)]
+    reranker = None
+    if args.reranker:
+        from troubleshooting_agent.retrieval.reranker import CrossEncoderReranker, RetrieverConReranker
+
+        t0 = time.perf_counter()
+        reranker = CrossEncoderReranker(args.reranker, settings.embedding_device)
+        print(f"Re-ranker {args.reranker} ({reranker.device}) · carga {time.perf_counter() - t0:.1f} s")
+        variantes += [(m, p, c, True) for m, p, c, _ in variantes if m == "hibrido" and p]
+    latencia_ms: dict[str, float] = {}
+    for modo, priorizar, router, rerank in variantes:
+        nombre = (router or modo + ("+fallas" if priorizar else "")) + ("+rerank" if rerank else "")
         r = RetrieverHibrido(denso, bm25, modo)
+        if rerank:
+            r = RetrieverConReranker(r, reranker, args.candidatos)
         rangos = []
+        t_var = time.perf_counter()
         for q in preguntas:
             eq = ide.identificar(q["pregunta"])
-            hits = buscar_manual(r, q["pregunta"], eq, max(KS), priorizar_fallas=priorizar).hits
+            consulta = consultas_router.get(q["id"], q["pregunta"]) if router else q["pregunta"]
+            original = q["pregunta"] if router == "router+pregunta" else None
+            hits = buscar_manual(r, consulta, eq, max(KS), priorizar_fallas=priorizar, consulta_original=original).hits
             rango = rango_primer_relevante(hits, q["esperado"])
             rangos.append(rango)
             detalle.append({"id": q["id"], "variante": nombre, "rango": rango,
                             "top3": [f"{h.payload['doc_id']} p{h.payload['pagina_inicio']}" for h in hits[:3]]})
+        latencia_ms[nombre] = round(1000 * (time.perf_counter() - t_var) / max(len(preguntas), 1), 1)
         resultados[nombre] = metricas(rangos)
 
     print(f"\n{len(preguntas)} preguntas (CORPUS={settings.corpus})\n")
     cols = [*(f"hit@{k}" for k in KS), "mrr@10"]
-    print(f"{'variante':16}" + "".join(f"{c:>9}" for c in cols))
+    print(f"{'variante':30}" + "".join(f"{c:>9}" for c in cols) + f"{'ms/preg':>9}")
     for nombre, m in resultados.items():
-        print(f"{nombre:16}" + "".join(f"{m[c]:>9.2f}" for c in cols))
+        print(f"{nombre:30}" + "".join(f"{m[c]:>9.2f}" for c in cols) + f"{latencia_ms[nombre]:>9.0f}")
 
     print("\nRango del primer relevante por pregunta (— = no está en el top 10):")
     print(f"{'id':6}" + "".join(f"{n:>16}" for n in resultados))
@@ -111,9 +155,12 @@ def main(argv: list[str] | None = None) -> int:
         "n_preguntas": len(preguntas),
         "preguntas_revisadas": sum(bool(q.get("revisado")) for q in preguntas),
         "metricas": resultados,
+        "latencia_ms_por_pregunta": latencia_ms,
+        "reranker": args.reranker,
+        "vram_pico_mb": _vram_pico_mb(),
         "detalle": detalle,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"\n→ {args.salida.relative_to(REPO_ROOT)}")
+    print(f"\n→ {args.salida}")
     return 0
 
 

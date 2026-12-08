@@ -57,12 +57,16 @@ Variables de entorno (en `.env`):
 
 | Variable | Default | Descripción |
 |---|---|---|
-| `LLM_MODEL` | `qwen3.5:4b` | Modelo de Ollama. Se puede usar uno más grande si la GPU lo permite. |
+| `LLM_MODEL` | `qwen3.5:4b` | Modelo de Ollama. Opcional: `qwen3.5:9b` (ver Resultados; con 8 GB de VRAM, usar `EMBEDDING_DEVICE=cpu`). |
+| `EMBEDDING_DEVICE` | `auto` | `auto` (GPU si hay), `cuda` o `cpu`. |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | |
 | `USE_REAL_LLM` | `false` | `false` = provider simulado (sin Ollama). |
 | `EMBEDDING_MODEL` | `BAAI/bge-m3` | Debe ser el mismo al indexar y al consultar. |
 | `USE_QDRANT` | `true` | `false` = vector store en memoria. |
-| `WEB_SEARCH_ALLOWLIST` | `rockwellautomation.com` | Dominios habilitados para la búsqueda web. |
+| `RERANKER` | (vacío) | Cross-encoder opcional para reordenar los fragmentos de manuales (ej. `BAAI/bge-reranker-v2-m3`). Medido: en este corpus empeora (ver Resultados). `RERANKER_CANDIDATOS` (20) = cuántos reordena. |
+| `WEB_SEARCH` | `false` | `true` = habilita la búsqueda web opcional (ver abajo). Con `false` nada sale de la máquina. |
+| `WEB_SEARCH_ALLOWLIST` | `rockwellautomation.com` | Dominios permitidos para la búsqueda web (separados por coma). |
+| `BRAVE_API_KEY` | (vacía) | Clave de la API de Brave Search para la búsqueda web. Sin clave se usa DuckDuckGo. |
 | `CORPUS` | `demo` | `demo` = solo documentos públicos; `completo` = todo lo que tenga `indexar: true`. |
 | `RETRIEVAL_MODE` | `hibrido` | `hibrido` (denso + BM25 con RRF), `denso` o `bm25`. |
 | `STATE_DB` | `artifacts/estado/checkpoints.sqlite` | Estado persistente de los diagnósticos (checkpointer de LangGraph). |
@@ -82,9 +86,11 @@ Los manuales **no están en el repositorio**. El catálogo (versionado) clasific
 ### Corpus de demo (para reproducir)
 
 ```bash
-uv run python scripts/descargar_manuales_publicos.py   # baja los 6 públicos a data/raw/
+uv run python scripts/descargar_manuales_publicos.py   # baja los 6 públicos a data/raw/ y verifica sha256
 # en .env: CORPUS=demo
 ```
+
+Algunos sitios rechazan las descargas automatizadas (Rockwell responde HTTP 403 a clientes que no son un navegador). En ese caso el script lista los links: bajá esos PDFs con el navegador, dejalos en `data/raw/` (con el nombre con que se descargan) y volvé a correr el script, que los renombra al nombre del catálogo y verifica el sha256. Si el sha256 no coincide, el fabricante publicó otra revisión y los números de página del set de evaluación pueden no corresponder.
 
 Con `CORPUS=demo` la ingesta usa solo los documentos `publico`: alcanza para probar el agente de punta a punta con preguntas sobre variadores de frecuencia y caudalímetros. El corpus completo (motocompresores, perforación, pozos con SAM V2) se muestra en una demo en vivo.
 
@@ -108,6 +114,7 @@ uv run python -m troubleshooting_agent.agent --pendientes   # diagnósticos paus
 uv run python -m troubleshooting_agent.agent --reanudar <thread_id>   # retomar uno (aunque sea en otra sesión)
 uv run python scripts/evaluar_retrieval.py                  # denso vs BM25 vs híbrido → artifacts/eval_retrieval.json
 uv run python scripts/evaluar_agente.py                     # agente de punta a punta + fidelidad → artifacts/eval_agente.json
+uv run python scripts/ficha_revision.py                     # fichas para revisar a mano el set de eval y el historial → artifacts/revision/
 uv run pytest                                               # tests (sin red, GPU ni Ollama)
 ```
 
@@ -141,17 +148,34 @@ uv run python -m troubleshooting_agent.agent --reanudar 576e71132ca1 --responsab
 
 Pedir un dato faltante es parte del comportamiento del agente; la **aprobación** es la intervención humana: nada se "ejecuta" (no se emite la OT) sin que un responsable apruebe. Las verificaciones de la propuesta cuya cita no se recuperó, o cuyos códigos / parámetros / valores no aparecen en la página citada, se descartan antes de mostrarla.
 
-El agente muestra su traza: qué equipo identificó y, en cada paso, qué acción decidió (`buscar_historial`, `buscar_manual`, `pedir_datos` o `responder`), quién la decidió (LLM, reglas o guarda) y por qué. Si falta un dato (por ejemplo, el modelo), pregunta en la terminal y continúa con la respuesta. En modo simulado decide con reglas. Ejemplos de corridas en [`artifacts/hito2_respuestas.md`](artifacts/hito2_respuestas.md).
+El agente muestra su traza: qué equipo identificó y, en cada paso, qué acción decidió (`buscar_historial`, `buscar_manual`, `pedir_datos` o `responder`; `buscar_web` si está habilitada), quién la decidió (LLM, reglas o guarda) y por qué. Si falta un dato (por ejemplo, el modelo), pregunta en la terminal y continúa con la respuesta. En modo simulado decide con reglas. Ejemplos de corridas en [`artifacts/hito2_respuestas.md`](artifacts/hito2_respuestas.md).
 
 Con `CORPUS=demo` el historial de fallas es **sintético** (`data/catalog/fallas_sinteticas.jsonl`, 24 casos sobre los equipos del corpus demo): no son eventos reales.
 
-> Opcionales no implementados: OCR (`--ocr`), DOCX/XLSX reales, búsqueda web restringida y lectura de planos.
+> Opcionales no implementados: OCR (`--ocr`), DOCX/XLSX reales y lectura de planos.
+
+### Búsqueda web (opcional, apagada por defecto)
+
+Con `WEB_SEARCH=true` el router tiene una acción más, `buscar_web`, como último recurso: solo después de consultar el manual y una vez por caso (el router de reglas nunca la elige). La tool vive en un **servidor MCP** propio (`troubleshooting_agent.web.servidor_mcp`, stdio) que el agente levanta como subproceso; también se puede conectar desde cualquier cliente MCP:
+
+```bash
+uv run python -m troubleshooting_agent.web.servidor_mcp     # servidor MCP stdio con la tool buscar_web
+```
+
+- Busca con `site:<dominio>` por cada dominio de `WEB_SEARCH_ALLOWLIST` y **descarta toda URL de otro dominio**; el cliente vuelve a filtrar (no confía en el servidor).
+- Buscador: la **API de Brave Search** si está definida `BRAVE_API_KEY` (se saca en https://api-dashboard.search.brave.com y va en `.env`, nunca en el repo); sin clave, DuckDuckGo, que en la práctica bloquea las consultas automáticas.
+- Devuelve título, URL y el resumen del buscador; **no abre las páginas** (Rockwell rechaza clientes que no son navegadores).
+- **Qué sale de la máquina:** solo el texto de la consulta de búsqueda (modelo + código o síntoma), nunca documentos ni el historial.
+- En la respuesta, los resultados se citan `[web, W1]` en una sección aparte "Fuente web (no verificada)", con aviso al técnico. **No pueden respaldar una verificación de la propuesta de intervención** (se descartan al validarla).
+- Sin red, o si el buscador limita la consulta, la tool devuelve un aviso y el agente sigue con el manual y el historial.
 
 ## Estructura
 
 ```
 scripts/
   descargar_manuales_publicos.py
+  evaluar_retrieval.py, evaluar_agente.py
+  ficha_revision.py   fichas para revisar el set de evaluación y el historial sintético
 data/
   raw/          manuales originales (no versionado)
   catalog/      catálogo de documentos + historial de fallas
@@ -160,7 +184,8 @@ data/
 src/troubleshooting_agent/
   catalog.py    validación y herencia de metadatos
   ingest/       extracción, OCR, chunking
-  retrieval/    embeddings, Qdrant, BM25, RRF, reranker
+  retrieval/    embeddings, Qdrant, BM25, RRF, re-ranker opcional
+  web/          búsqueda web restringida a una allowlist (servidor + cliente MCP), opcional
   agent/        grafo LangGraph, router, tools, identificación de equipo, citas,
                 fidelidad por afirmación, propuesta + orden de trabajo, estado (SQLite)
     skills/     skill de troubleshooting (procedimiento, seguridad, escalamiento)
@@ -181,44 +206,74 @@ artifacts/      reportes de evaluación; estado/ y ordenes/ (locales, no version
 - [x] Aprobación humana (HITL) con orden de trabajo simulada + estado persistente en SQLite (hito 3)
 - [x] Índice híbrido (BM25 + RRF) medido contra denso; re-ranker no incorporado (ver Resultados)
 - [x] Fidelidad por afirmación (chequeo léxico + juez LLM opcional)
-- [x] Evaluación: 20 preguntas con doc + página esperados (borrador, pendiente de revisión)
-- [ ] Búsqueda web restringida (opcional)
+- [x] Evaluación: 20 preguntas con doc + página esperados, revisadas contra los manuales
+- [x] Búsqueda web restringida a una allowlist, vía MCP (opcional, apagada por defecto)
 - [ ] OCR de escaneados y corpus completo (opcional)
 
 ## Resultados (corpus demo, 21/11)
 
-Set de evaluación: 20 preguntas de troubleshooting sobre los manuales públicos (PowerFlex 700 / 750, FLUXUS F532WD) con documento y página esperados (`data/eval/preguntas.jsonl`, **borrador pendiente de revisión**).
+Set de evaluación: 20 preguntas de troubleshooting sobre los manuales públicos (PowerFlex 700 / 750, FLUXUS F532WD) con documento y página esperados (`data/eval/preguntas.jsonl`). Se revisaron una por una contra el texto de cada página (`scripts/ficha_revision.py`): ninguna página esperada estaba mal, pero se agregó la página equivalente del manual en español en las preguntas del PowerFlex 700 que solo aceptaban la versión en inglés, y se ampliaron los rangos de las dos preguntas de regulación de bus hasta el final de su sección.
 
 **Retrieval** (`scripts/evaluar_retrieval.py` → `artifacts/eval_retrieval.json`; "+fallas" = si la consulta trae código de falla, primero se busca en las secciones de troubleshooting del catálogo):
 
 | Variante | hit@1 | hit@3 | hit@10 | MRR@10 |
 |---|---|---|---|---|
 | denso (hito 1) | 0.30 | 0.35 | 0.55 | 0.35 |
-| BM25 | 0.20 | 0.40 | 0.70 | 0.34 |
+| BM25 | 0.25 | 0.45 | 0.70 | 0.37 |
 | híbrido (RRF) | 0.35 | 0.45 | 0.55 | 0.41 |
 | **híbrido + fallas** (default) | **0.60** | **0.80** | **0.95** | **0.72** |
+| con la consulta reescrita por el router | 0.50 | 0.80 | 0.90 | 0.65 |
+| **router + pregunta original (RRF)** (lo que hace el agente) | 0.50 | 0.80 | **0.95** | 0.66 |
 
-El filtro por metadatos del catálogo es lo que más mueve la aguja (las tablas de códigos de falla quedaban enterradas entre cientos de páginas que mencionan "OverVoltage"); BM25 aporta en códigos y nombres exactos. **Re-ranker: no se incorporó.** Con el híbrido + fallas, 16 de 20 preguntas tienen la página esperada en el top 3; un cross-encoder (bge-reranker-v2-m3, ~2 GB) sumado al LLM y a BGE-M3 excede los 8 GB de VRAM, y los fallos restantes son de cobertura (síntoma en español contra una tabla en inglés) más que de orden.
+El filtro por metadatos del catálogo es lo que más mueve la aguja (las tablas de códigos de falla quedaban enterradas entre cientos de páginas que mencionan "OverVoltage"); BM25 aporta en códigos y nombres exactos. **Re-ranker: medido, no se activa por defecto.** Se probó un cross-encoder (`BAAI/bge-reranker-v2-m3`, fp16, reordenando 20 candidatos del híbrido + fallas; `scripts/evaluar_retrieval.py --reranker ...` → `artifacts/eval_reranker.json`):
 
-**Agente de punta a punta** (`scripts/evaluar_agente.py` → `artifacts/eval_agente.json`, qwen3.5:4b, juez LLM activado). Dos corridas: la segunda agrega al prompt la lista explícita de citas permitidas.
+| Variante | hit@1 | hit@3 | hit@10 | MRR@10 | ms por búsqueda |
+|---|---|---|---|---|---|
+| híbrido + fallas (default) | **0.60** | **0.80** | **0.95** | **0.72** | ~105 |
+| híbrido + fallas + re-ranker | 0.40 | 0.50 | 0.90 | 0.51 | ~320 |
 
-| Métrica | Corrida 1 | Corrida 2 (actual) |
-|---|---|---|
-| La evidencia recuperada incluye la página esperada | 80 % | 85 % |
-| La respuesta cita la página esperada | 70 % | 65 % |
-| Afirmaciones con cita respaldadas por la fuente | 68 % (167/246) | 67 % (151/225) |
-| Afirmaciones no respaldadas / que citan una página no recuperada | 48 / 22 | 43 / 27 |
-| Respuestas con al menos una cita inválida | 8 / 20 | 5 / 20 |
-| Propuestas que llegan a aprobación / verificaciones descartadas | 20 / 16 | 19 / 13 |
-| Tiempo medio por consulta (router + respuesta + propuesta + juez) | 41 s | 39 s |
+Entra en VRAM (embeddings + re-ranker: 2,3 GB de pico medidos; sumado al LLM de 4B se estima ~6,5 GB, no se midió en simultáneo), pero **empeora el orden**: prefiere páginas en el mismo idioma que la pregunta y con texto corrido (por ejemplo, una página general del manual en español) y baja las tablas de códigos en inglés, donde el código es un número en una celda; justo las páginas que responden (E-02, E-07, E-13). BM25 y la prioridad a las secciones de fallas ya resuelven ese caso. Queda disponible como opción (`RERANKER`) para otros corpus.
 
-Las diferencias entre corridas están dentro de la variación del modelo (20 preguntas). Lectura: el agente encuentra y cita la página correcta en la mayoría de los casos, pero **1 de cada 3 afirmaciones del modelo 4B no está respaldada por la página que cita** (mezcla páginas, agrega consejos genéricos, desplaza el número de página). Por eso el chequeo por afirmación se muestra al técnico y la propuesta que va a aprobación solo conserva verificaciones con respaldo.
+Las dos últimas filas usan las consultas que escribió el router en una corrida del agente (temperatura 0, `--consultas-router`), así la comparación no depende del ruido del LLM. **La reescritura del router recupera peor que la pregunta del técnico** (MRR 0.65 vs. 0.72): agrega términos en inglés que a veces ayudan (E-11, E-12) y a veces desvían (E-17, E-20). Por eso `buscar_manual` busca con las dos y las fusiona por RRF: recupera el hit@10 (0.95) sin perder los casos donde el router ayuda. Darle más peso a la pregunta original sube el MRR a 0.70, pero con 20 preguntas no se ajustaron pesos (sería sobreajustar al set).
+
+**Agente de punta a punta** (`scripts/evaluar_agente.py` → `artifacts/eval_agente.json`, qwen3.5:4b, juez LLM activado). Corrida 1: base; corrida 2: + lista explícita de citas permitidas en el prompt; corrida 3: + fusión de consultas y corrección de citas corridas; corrida 4 (actual): mismo código, con el set de evaluación revisado.
+
+| Métrica | Corrida 1 | Corrida 2 | Corrida 3 | Corrida 4 (actual) |
+|---|---|---|---|---|
+| La evidencia recuperada incluye la página esperada | 80 % | 85 % | 90 % | 90 % |
+| La respuesta cita la página esperada | 70 % | 65 % | 80 % | 80 % |
+| Afirmaciones con cita respaldadas por la fuente | 68 % (167/246) | 67 % (151/225) | 72 % (178/248) | 72 % (152/210) |
+| … contando las citas corregidas | — | — | 73 % (+2) | 75 % (+6) |
+| Afirmaciones no respaldadas / que citan una página no recuperada | 48 / 22 | 43 / 27 | 47 / 12 | 40 / 4 |
+| Respuestas con al menos una cita inválida | 8 / 20 | 5 / 20 | 4 / 20 | 3 / 20 |
+| Propuestas que llegan a aprobación / verificaciones descartadas | 20 / 16 | 19 / 13 | 20 / 9 | 19 / 11 |
+| Tiempo medio por consulta (router + respuesta + propuesta + juez) | 41 s | 39 s | 41 s | 38 s |
+
+**Variación entre corridas:** con la misma configuración salvo la fusión, otra corrida dio 80 % de afirmaciones respaldadas; la tasa oscila entre ~67 % y ~80 % de una corrida a otra (temperatura 0.2, 20 preguntas). Por eso la fusión se midió en el retrieval con consultas fijas (tabla de arriba) y no con esta tabla. Lectura: el agente encuentra y cita la página correcta en la mayoría de los casos, pero **entre 1 de cada 5 y 1 de cada 3 afirmaciones del modelo 4B no están respaldadas por la página que citan** (mezcla páginas, agrega consejos genéricos, desplaza el número de página). Por eso el chequeo por afirmación se muestra al técnico y la propuesta que va a aprobación solo conserva verificaciones con respaldo.
+
+**Corrección de citas corridas:** si una afirmación no está respaldada por la página que cita pero todos sus términos clave (≥ 2: códigos, parámetros, valores) están en otra fuente recuperada, la cita se reemplaza y se avisa al técnico (`↻ cita corregida`). Es conservadora: corrigió 2 a 4 afirmaciones por corrida (p. ej. un `doc_id` deformado `rok-70-pm001-en` → `rok-750-pm001-en`, p. 317); no cambia el panorama general, pero evita que una cita mal copiada invalide un dato correcto.
+
+**Modelo grande opcional: qwen3.5:9b vs. 4B** (`LLM_MODEL=qwen3.5:9b EMBEDDING_DEVICE=cpu`; dos corridas, la segunda en `artifacts/eval_agente_9b.json`). Con contexto 8192 el 9B ocupa 6,7 GB y entra entero en la GPU, pero no junto con BGE-M3 (~1,5 GB): los embeddings de la consulta van en CPU (son textos cortos). El juez de fidelidad es el mismo modelo que responde, así que la tasa de respaldo de cada fila la mide un juez distinto; las citas inválidas y las verificaciones descartadas no dependen del juez.
+
+| Métrica | 4B (3 corridas) | 9B corrida 1 | 9B corrida 2 |
+|---|---|---|---|
+| La evidencia recuperada incluye la página esperada | 80–90 % | 85 % | 85 % |
+| La respuesta cita la página esperada | 65–80 % | 85 % | 85 % |
+| Afirmaciones con cita respaldadas | 67–80 % | 76 % (184/243) | 77 % (192/248) |
+| Afirmaciones que citan una página no recuperada | 12–27 | 1 | 0 |
+| Respuestas con al menos una cita inválida | 4–8 / 20 | 1 / 20 | 0 / 20 |
+| Verificaciones de la propuesta descartadas (sin respaldo) | 9–16 | 1 | 2 |
+| Tiempo medio por consulta | 39–41 s | 62 s | 63 s |
+| VRAM pico | 5,4 GB (con BGE-M3 en GPU) | 6,7 GB | 6,7 GB |
+
+Lectura: el 9B **casi no inventa citas** (de 12–27 citas a páginas no recuperadas a 0–1) y la propuesta que llega a aprobación pierde muchas menos verificaciones; la tasa de afirmaciones respaldadas queda dentro del rango del 4B (cerca de 1 de cada 4 frases sigue teniendo datos que no están en la página citada). Cuesta ~50 % más de tiempo. El 4B sigue siendo el default porque corre en hardware más modesto.
 
 ## Limitaciones
 
 - El agente asiste el diagnóstico; no reemplaza los procedimientos de seguridad ni el criterio del técnico.
-- El modelo por defecto (4B) produce afirmaciones no respaldadas (~1/3 según el juez): el chequeo de fidelidad las marca, pero no las corrige. Un modelo más grande (`LLM_MODEL`) debería mejorar esto si la GPU lo permite.
+- El modelo por defecto (4B) produce afirmaciones no respaldadas (20–33 % según el juez y la corrida): el chequeo de fidelidad las marca y corrige solo las citas corridas; no reescribe el contenido. El 9B elimina casi todas las citas inventadas pero no baja la tasa de afirmaciones sin respaldo (ver Resultados).
 - El chequeo léxico solo detecta términos clave inventados (códigos, parámetros, valores); las frases sin esos términos necesitan el juez LLM (`FIDELIDAD_LLM=true`), que suma latencia.
 - Qdrant local no admite dos procesos a la vez: no se puede correr el agente mientras corre la evaluación (el agente lo avisa).
-- El set de evaluación y el historial sintético los armó el asistente: falta la revisión de un técnico.
+- El set de evaluación se revisó contra el texto de los manuales, pero son 20 preguntas sobre 3 equipos: alcanza para comparar variantes, no para estimar el desempeño general. El historial sintético sigue sin revisión de un técnico.
+- Búsqueda web: sin `BRAVE_API_KEY` se usa DuckDuckGo, que limita a los clientes automáticos (en las pruebas respondió con su página anti-bot y sin resultados); cuando pasa, la tool lo avisa y el agente sigue sin web. Con la API de Brave el límite es el del plan contratado. Los resultados son resúmenes del buscador, no el contenido verificado de la página.
 - La calidad depende de la cobertura del corpus: hoy faltan, por ejemplo, el manual del VDF WEG CFW900 y el del controlador Lufkin SAM.

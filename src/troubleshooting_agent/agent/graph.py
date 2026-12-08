@@ -1,7 +1,8 @@
 """Grafo LangGraph: el agente decide qué fuente consultar y un responsable aprueba la intervención.
 
     START → identificar_equipo → decidir ─┬─ buscar_manual    ─┐
-                 ▲                        ├─ buscar_historial ─┴→ decidir
+                 ▲                        ├─ buscar_historial ─┼→ decidir
+                 │                        ├─ buscar_web (opc.)─┘
                  └──── pedir_datos ◄──────┤   (pausa: interrupt → respuesta del técnico)
                                           └─ responder ─→ proponer_intervencion ─→ aprobacion (pausa)
                                                  │                 ▲                 │
@@ -33,10 +34,10 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
 from troubleshooting_agent.agent import router
-from troubleshooting_agent.agent.citas import CitaAny, armar_fuentes, clasificar_citas, extraer_citas
+from troubleshooting_agent.agent.citas import CitaAny, CitaWeb, armar_fuentes, clasificar_citas, extraer_citas
 from troubleshooting_agent.agent.equipo import Equipo, IdentificadorEquipo
 from troubleshooting_agent.agent.estado import abrir_checkpointer, serializador
-from troubleshooting_agent.agent.fidelidad import evaluar_fidelidad, resumen_fidelidad
+from troubleshooting_agent.agent.fidelidad import corregir_citas, evaluar_fidelidad, resumen_fidelidad
 from troubleshooting_agent.agent.llm import LLM, crear_llm
 from troubleshooting_agent.agent.prompts import construir_mensaje_usuario, system_prompt
 from troubleshooting_agent.agent.propuesta import (
@@ -46,7 +47,7 @@ from troubleshooting_agent.agent.propuesta import (
     generar_propuesta,
     normalizar_aprobacion,
 )
-from troubleshooting_agent.agent.tools import buscar_historial, buscar_manual, unir_hits
+from troubleshooting_agent.agent.tools import BuscadorWeb, buscar_historial, buscar_manual, buscar_web, unir_hits
 from troubleshooting_agent.config import REPO_ROOT
 from troubleshooting_agent.retrieval.bm25 import BM25
 from troubleshooting_agent.retrieval.retriever import IndiceIncompatible, IndiceNoDisponible, Retriever, RetrieverHibrido
@@ -76,6 +77,7 @@ class Estado(TypedDict, total=False):
     pedidos: int
     hits: list[Hit]  # manual
     casos: list[Hit]  # historial
+    web: list[Hit]  # resultados web (opcional, no verificados)
     traza: Annotated[list[dict[str, Any]], operator.add]
     respuesta: str
     citas_validas: list[CitaAny]
@@ -113,6 +115,8 @@ def construir_grafo(
     checkpointer: Any = None,
     dir_ordenes: Path | None = None,
     juez_fidelidad: bool = False,
+    fusion_consulta: bool = True,
+    buscador_web: BuscadorWeb | None = None,
 ):
     identificador = identificador or IdentificadorEquipo({}, [])
     dir_ordenes = dir_ordenes or REPO_ROOT / "artifacts" / "ordenes"
@@ -131,6 +135,7 @@ def construir_grafo(
             consultas=estado.get("consultas") or [],
             pedidos=estado.get("pedidos") or 0,
             clases_en_corpus=identificador.clases_en_corpus,
+            web=buscador_web is not None,
         )
         d = router.decidir(llm, ctx)
         return {
@@ -143,8 +148,12 @@ def construir_grafo(
         t0 = time.perf_counter()
         d, eq, k = estado["decision"], _equipo(estado), estado.get("k") or k_default
         if nombre == "buscar_manual":
-            r = buscar_manual(retriever, d["consulta"], eq, k)
+            r = buscar_manual(retriever, d["consulta"], eq, k,
+                              consulta_original=_texto_tecnico(estado) if fusion_consulta else None)
             clave = "hits"
+        elif nombre == router.BUSCAR_WEB:
+            r = buscar_web(buscador_web, d["consulta"], k)
+            clave = "web"
         else:
             r = buscar_historial(retriever_historial, d["consulta"], eq, K_HISTORIAL)
             clave = "casos"
@@ -163,6 +172,9 @@ def construir_grafo(
     def nodo_buscar_historial(estado: Estado) -> dict[str, Any]:
         return _tool(estado, "buscar_historial")
 
+    def nodo_buscar_web(estado: Estado) -> dict[str, Any]:
+        return _tool(estado, router.BUSCAR_WEB)
+
     def pedir_datos(estado: Estado) -> dict[str, Any]:
         pregunta = estado["decision"]["pregunta"]
         respuesta = interrupt({"tipo": "pedir_datos", "pregunta": pregunta})
@@ -174,9 +186,9 @@ def construir_grafo(
         }
 
     def responder(estado: Estado) -> dict[str, Any]:
-        hits, casos = estado.get("hits") or [], estado.get("casos") or []
+        hits, casos, web = estado.get("hits") or [], estado.get("casos") or [], estado.get("web") or []
         eq = _equipo(estado)
-        if not hits and not casos:
+        if not hits and not casos and not web:
             texto = SIN_EVIDENCIA
             if eq.clase_equipo and not eq.en_corpus:
                 texto += f" No hay manuales indexados para la clase de equipo '{eq.clase_equipo}'."
@@ -187,20 +199,32 @@ def construir_grafo(
 
         t0 = time.perf_counter()
         pregunta = _texto_tecnico(estado)
-        respuesta = llm.generar(system_prompt(), construir_mensaje_usuario(pregunta, hits, casos))
-        todos = [*hits, *casos]
+        respuesta = llm.generar(system_prompt(con_web=bool(web)), construir_mensaje_usuario(pregunta, hits, casos, web))
+        todos = [*hits, *casos, *web]
+        t_fid = time.perf_counter()
+        fidelidad = evaluar_fidelidad(respuesta, todos, llm if juez_fidelidad else None)
+        respuesta, corregidas = corregir_citas(respuesta, fidelidad)
         validas, invalidas = clasificar_citas(extraer_citas(respuesta), todos)
 
         avisos = []
+        if corregidas:
+            avisos.append(
+                f"Se corrigieron {len(corregidas)} cita(s) que apuntaban a una página que no respalda la frase "
+                "(los datos están en otra página recuperada): " + "; ".join(corregidas)
+            )
         if invalidas:
             avisos.append(
                 "La respuesta cita fuentes que NO están entre los fragmentos recuperados: "
                 + ", ".join(map(str, invalidas))
             )
+        citas_web = [c for c in validas if isinstance(c, CitaWeb)]
+        if citas_web:
+            avisos.append(
+                f"La respuesta usa {len(citas_web)} resultado(s) web NO verificados (resumen del buscador, no el "
+                "manual): confirmarlos en la fuente antes de actuar. No entran en la propuesta de intervención."
+            )
         if not validas and not llm.simulado:
             avisos.append("La respuesta no incluye ninguna cita verificable: tratarla con cautela.")
-        t_fid = time.perf_counter()
-        fidelidad = evaluar_fidelidad(respuesta, todos, llm if juez_fidelidad else None)
         dudosas = [a for a in fidelidad["afirmaciones"] if a["veredicto"] in ("no_respaldada", "parcial")]
         if dudosas:
             avisos.append(
@@ -293,6 +317,7 @@ def construir_grafo(
     g.add_node("decidir", decidir)
     g.add_node("buscar_manual", nodo_buscar_manual)
     g.add_node("buscar_historial", nodo_buscar_historial)
+    g.add_node(router.BUSCAR_WEB, nodo_buscar_web)
     g.add_node("pedir_datos", pedir_datos)
     g.add_node("responder", responder)
     g.add_node("proponer_intervencion", proponer_intervencion)
@@ -300,9 +325,10 @@ def construir_grafo(
     g.add_node("emitir_orden", nodo_emitir_orden)
     g.add_edge(START, "identificar_equipo")
     g.add_edge("identificar_equipo", "decidir")
-    g.add_conditional_edges("decidir", ruta, {a: a for a in router.ACCIONES})
+    g.add_conditional_edges("decidir", ruta, {a: a for a in router.TODAS})
     g.add_edge("buscar_manual", "decidir")
     g.add_edge("buscar_historial", "decidir")
+    g.add_edge(router.BUSCAR_WEB, "decidir")
     g.add_edge("pedir_datos", "identificar_equipo")
     g.add_conditional_edges("responder", ruta_respuesta, ["proponer_intervencion", END])
     g.add_conditional_edges("proponer_intervencion", ruta_propuesta, ["aprobacion", END])
@@ -385,6 +411,13 @@ def crear_retriever(settings: Settings) -> tuple[Retriever | None, Retriever | N
     # Qdrant local bloquea la carpeta: reusar el store ya abierto, no abrir otro cliente.
     modo = settings.retrieval_mode
     manual, avisos = _abrir_retriever(store, "chunks", embedder, modo)
+    if manual is not None and settings.reranker:
+        from troubleshooting_agent.retrieval.reranker import CrossEncoderReranker, RetrieverConReranker
+
+        manual = RetrieverConReranker(manual, CrossEncoderReranker(settings.reranker, settings.embedding_device),
+                                      settings.reranker_candidatos)
+        avisos.append(f"Re-ranker activo en manuales: {settings.reranker} "
+                      f"(reordena {settings.reranker_candidatos} candidatos).")
     historial, avisos_h = _abrir_retriever(abrir_store(settings, coleccion="historial"), "historial", embedder, modo)
     return manual, historial, avisos + avisos_h
 
@@ -396,12 +429,28 @@ def crear_grafo_estado(settings: Settings):
     return construir_grafo(None, LLMSimulado(), checkpointer=abrir_checkpointer(settings.state_db))
 
 
-def crear_agente(settings: Settings, checkpointer: Any = None):
+def crear_buscador_web(settings: Settings) -> tuple[BuscadorWeb | None, list[str]]:
+    """Con WEB_SEARCH=true, cliente del servidor MCP de búsqueda restringida a la allowlist."""
+    if not settings.web_search:
+        return None, []
+    from troubleshooting_agent.web.cliente import ClienteWebMCP
+
+    from troubleshooting_agent.web.busqueda import elegir_backend
+
+    cliente = ClienteWebMCP(settings.web_search_allowlist)
+    _, buscador = elegir_backend(settings.brave_api_key)
+    aviso = (f"Búsqueda web habilitada (MCP, {buscador}), solo en: {', '.join(settings.web_search_allowlist)}. "
+             "La consulta de búsqueda sale de la máquina.")
+    return cliente.buscar, [aviso]
+
+
+def crear_agente(settings: Settings, checkpointer: Any = None, *, fusion_consulta: bool = True):
     """Devuelve (grafo compilado, avisos de arranque). Por defecto, estado persistente en STATE_DB."""
     from troubleshooting_agent.catalog import load_catalog
 
     retriever, retriever_hist, avisos_r = crear_retriever(settings)
     llm, avisos_l = crear_llm(settings)
+    buscador_web, avisos_w = crear_buscador_web(settings)
     identificador = IdentificadorEquipo.desde_catalogo(load_catalog(settings.catalog_path), settings.corpus)
     grafo = construir_grafo(
         retriever,
@@ -412,5 +461,7 @@ def crear_agente(settings: Settings, checkpointer: Any = None):
         checkpointer=checkpointer or abrir_checkpointer(settings.state_db),
         dir_ordenes=settings.ordenes_dir,
         juez_fidelidad=settings.fidelidad_llm,
+        fusion_consulta=fusion_consulta,
+        buscador_web=buscador_web,
     )
-    return grafo, avisos_r + avisos_l
+    return grafo, avisos_r + avisos_l + avisos_w

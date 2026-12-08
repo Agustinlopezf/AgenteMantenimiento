@@ -79,6 +79,9 @@ def imprimir_diagnostico(resultado: dict, mostrar_contexto: bool) -> None:
         for h in resultado.get("casos") or []:
             p = h.payload
             print(f"  {h.score:.3f}  [historial, caso {p['caso_id']}]  {p.get('sintoma', '')[:70]}")
+        for h in resultado.get("web") or []:
+            p = h.payload
+            print(f"  web    [web, {p['web_id']}]  {p.get('url', '')}")
     print("\n" + resultado.get("respuesta", ""))
     fuentes = resultado.get("fuentes") or []
     if fuentes:
@@ -89,7 +92,9 @@ def imprimir_diagnostico(resultado: dict, mostrar_contexto: bool) -> None:
     if fid and fid["afirmaciones"]:
         print(f"\nFidelidad por afirmación: {resumen_fidelidad(fid)}")
         for a in fid["afirmaciones"]:
-            if a["veredicto"] not in ("respaldada", "no_verificable"):
+            if a["veredicto"] == "cita_corregida":
+                print(f"  ↻ cita corregida {', '.join(a['citas_originales'])} → {a['citas'][0]}: {a['texto'][:70]}…")
+            elif a["veredicto"] not in ("respaldada", "no_verificable"):
                 print(f"  ✗ [{a['veredicto']}] {a['texto'][:90]}… {('faltan: ' + ', '.join(a['faltantes'])) if a['faltantes'] else a['motivo']}")
     t = resultado.get("tiempos") or {}
     print(f"\n(router {t.get('router_s', 0):.1f} s · retrieve {t.get('retrieve_s', 0):.2f} s · "

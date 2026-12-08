@@ -25,6 +25,23 @@ def _crear_pdf(path: Path, paginas: list[str]) -> Path:
     return path
 
 
+@pytest.fixture(autouse=True)
+def _sin_env_local(monkeypatch):
+    """Los tests no leen el `.env` del repo: su config local (WEB_SEARCH, claves, USE_REAL_LLM)
+    no debe cambiar resultados ni filtrarse al entorno de otros tests."""
+    from troubleshooting_agent import config
+
+    original = config.load_dotenv
+    env_local = config.REPO_ROOT / ".env"
+
+    def _load_dotenv(path=None, *args, **kwargs):
+        if path is None or Path(path) == env_local:
+            return False
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(config, "load_dotenv", _load_dotenv)
+
+
 @pytest.fixture
 def raw_dir(tmp_path: Path) -> Path:
     raw = tmp_path / "raw"

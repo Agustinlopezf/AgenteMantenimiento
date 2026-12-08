@@ -49,11 +49,20 @@ Es preferible decir menos que afirmar algo que el fragmento citado no dice.
 """
 
 
-def system_prompt() -> str:
-    return _SYSTEM_BASE.format(
+_SYSTEM_WEB = """
+Además hay fragmentos RESULTADO WEB: título y resumen que devolvió un buscador sobre un sitio \
+permitido del fabricante. NO están verificados (no se abrió la página). Usalos solo si los \
+manuales y el historial no alcanzan, citá con el formato exacto [web, W1] y ponelos en una \
+sección aparte al final, "Fuente web (no verificada)", nunca en Verificaciones ni Acciones.
+"""
+
+
+def system_prompt(con_web: bool = False) -> str:
+    base = _SYSTEM_BASE.format(
         seguridad=seccion("troubleshooting", "seguridad"),
         escalamiento=seccion("troubleshooting", "escalamiento"),
     )
+    return base + _SYSTEM_WEB if con_web else base
 
 
 SYSTEM_PROMPT = system_prompt()
@@ -71,6 +80,14 @@ def es_caso(hit: Hit) -> bool:
     return "caso_id" in hit.payload
 
 
+def es_web(hit: Hit) -> bool:
+    return "web_id" in hit.payload
+
+
+def formatear_cita_web(web_id: str) -> str:
+    return f"[web, {web_id}]"
+
+
 def formatear_fragmento(hit: Hit) -> str:
     p = hit.payload
     if es_caso(hit):
@@ -82,6 +99,9 @@ def formatear_fragmento(hit: Hit) -> str:
             else p["texto"]
         )
         return f"{formatear_cita_caso(p['caso_id'])} CASO DEL HISTORIAL ({origen}) · {detalle}\n{texto}"
+    if es_web(hit):
+        return (f"{formatear_cita_web(p['web_id'])} RESULTADO WEB (no verificado) · {p.get('titulo', '')} · "
+                f"{p.get('url', '')}\n{p.get('texto', '')}")
     encabezado = formatear_cita(p["doc_id"], p["pagina_inicio"])
     detalle = " · ".join(x for x in (p.get("titulo"), p.get("seccion")) if x)
     return f"{encabezado} MANUAL · {detalle}\n{p['texto']}"
@@ -91,12 +111,16 @@ def citas_permitidas(hits: list[Hit]) -> list[str]:
     vistas: dict[str, None] = {}
     for h in hits:
         p = h.payload
-        vistas.setdefault(formatear_cita_caso(p["caso_id"]) if es_caso(h) else formatear_cita(p["doc_id"], p["pagina_inicio"]))
+        if es_web(h):
+            vistas.setdefault(formatear_cita_web(p["web_id"]))
+        else:
+            vistas.setdefault(formatear_cita_caso(p["caso_id"]) if es_caso(h) else formatear_cita(p["doc_id"], p["pagina_inicio"]))
     return list(vistas)
 
 
-def construir_mensaje_usuario(pregunta: str, hits: list[Hit], casos: list[Hit] | None = None) -> str:
-    todos = [*hits, *(casos or [])]
+def construir_mensaje_usuario(pregunta: str, hits: list[Hit], casos: list[Hit] | None = None,
+                              web: list[Hit] | None = None) -> str:
+    todos = [*hits, *(casos or []), *(web or [])]
     fragmentos = SEPARADOR_FRAGMENTO.join(formatear_fragmento(h) for h in todos)
     return (
         f"FRAGMENTOS:\n{fragmentos}\n\nPREGUNTA DEL TÉCNICO:\n{pregunta}\n\n"
