@@ -10,6 +10,19 @@ Agente:  causas probables → verificaciones → acciones,
          con citas [doc_id, pág.] al manual y a casos previos similares
 ```
 
+## Integrantes
+
+- Agustín Antonio López Fredes
+
+## Problema
+
+Cuando un equipo de campo para por una falla (un variador de frecuencia de un pozo, un motocompresor, un top drive), el técnico tiene que encontrar la causa en manuales de cientos de páginas, casi siempre en inglés, de distintos fabricantes, y en el historial de fallas de la empresa, que está en planillas. Buscar el código de falla correcto en el manual del modelo correcto lleva tiempo con el equipo parado, y lo que se resolvió antes en otro pozo no siempre se aprovecha. Un asistente genérico no sirve: inventa valores de parámetros y procedimientos, y en mantenimiento eso es un riesgo de seguridad.
+
+## Usuario / destinatario
+
+- **Técnico de mantenimiento** (electricista o instrumentista de campo): describe el síntoma en español y recibe causas probables, verificaciones y acciones con la página del manual que las respalda.
+- **Responsable o supervisor de mantenimiento**: revisa la propuesta de intervención que arma el agente y la aprueba, la modifica o la rechaza antes de que se emita la orden de trabajo.
+
 ## Cómo funciona
 
 1. **Catálogo** (`data/catalog/catalogo_documentos.json`): define qué documentos se indexan y con qué tags (clase de equipo, conjunto, fabricante, modelo, tipo de contenido, rangos de páginas por sección).
@@ -18,19 +31,68 @@ Agente:  causas probables → verificaciones → acciones,
 4. **Agente (LangGraph)**: identifica el equipo y **decide** qué hacer en cada paso (buscar en el manual, buscar casos similares en el historial, pedir un dato al técnico o responder). Responde en español citando fuentes y chequea **por afirmación** que la página citada respalde lo que dice.
 5. **Aprobación humana (HITL)**: arma una **propuesta de intervención** (seguridad, verificaciones con cita, intervención, escalamiento) y se detiene hasta que un responsable la **aprueba, modifica o rechaza**. Si se aprueba, emite una **orden de trabajo simulada**. El estado de cada diagnóstico persiste en SQLite: se puede dejar pendiente y retomar después.
 
+## Arquitectura
+
+Agente único (LangGraph) con un router que decide la próxima acción, tres tools de búsqueda, una skill de dominio, estado persistente y una pausa de aprobación humana.
+
+```mermaid
+flowchart TB
+    T(["Técnico · CLI"]) -->|síntoma en español| IE
+
+    subgraph AG["Agente (grafo LangGraph)"]
+        IE["identificar_equipo<br/>(catálogo: clase, modelo, código)"] --> D{"decidir<br/>router LLM + guardas"}
+        D -->|tool| BM["buscar_manual"]
+        D -->|tool| BH["buscar_historial"]
+        D -.->|tool opcional| BW["buscar_web"]
+        BM --> D
+        BH --> D
+        BW -.-> D
+        D --> PD["pedir_datos<br/>⏸ pausa: dato faltante"]
+        PD --> IE
+        D --> R["responder<br/>citas + fidelidad por afirmación"]
+        R --> P["proponer_intervencion"]
+        P --> A{"aprobacion<br/>⏸ HITL: responsable"}
+        A -->|modificar| P
+        A -->|aprobar| OT["emitir_orden"]
+        A -->|rechazar| FIN(["fin"])
+    end
+
+    SK[["Skill troubleshooting.md<br/>procedimiento · seguridad · escalamiento"]] -.-> D & R & P
+    LLM[("Ollama · qwen3.5:4b")] -.-> D & R & P
+    BM --> QM[("Qdrant: manuales<br/>BGE-M3 + BM25 · RRF")]
+    BH --> QH[("Qdrant: historial de fallas")]
+    BW -.-> MCP["Servidor MCP (stdio)<br/>allowlist de dominios"] -.-> BR["API Brave Search"]
+    AG <--> DB[("SQLite<br/>checkpointer por thread_id")]
+    OT --> ORD["artifacts/ordenes/<br/>OT simulada .md + .json"]
+    CAT["Catálogo de documentos"] --> ING["Ingesta: PDF → chunks<br/>con metadatos"] --> QM
 ```
-identificar_equipo → decidir ─┬─ buscar_manual / buscar_historial ─→ decidir
-        ▲                     ├─ pedir_datos (pausa: dato del técnico)
-        └─────────────────────┤
-                              └─ responder → proponer_intervencion → aprobacion (pausa: responsable)
-                                                    ▲                    ├─ modificar ─┘
-                                                    │                    ├─ rechazar → fin
-                                                    │                    └─ aprobar  → orden de trabajo simulada
-```
+
+| Componente | Qué es en este proyecto | Dónde |
+|---|---|---|
+| **LLM** | qwen3.5:4b en Ollama, local. Decide la acción (JSON validado contra un esquema), redacta la respuesta y la propuesta. Sin Ollama, el agente avisa y sigue con reglas (modo simulado). | `agent/llm.py`, `agent/router.py` |
+| **Tools** | `buscar_manual` (manuales del fabricante, filtrados por clase/modelo y priorizando las secciones de fallas), `buscar_historial` (fallas ya resueltas, colección separada), `buscar_web` (opcional, vía MCP). Cada resultado se convierte en evidencia citable. | `agent/tools.py` |
+| **Decisión agéntica** | En cada paso el router elige entre buscar en el manual, buscar en el historial, pedir un dato o responder. Guardas: sin acciones repetidas, ≤ 2 pedidos de datos, ≤ 4 pasos; si el LLM falla o devuelve algo inválido, decide un router de reglas. La CLI muestra la traza (acción, quién decidió y por qué). | `agent/router.py` |
+| **Skill** | Procedimiento de troubleshooting, chequeos de seguridad y criterios de escalamiento, en Markdown. Cada sección se inyecta donde corresponde: procedimiento en el router, seguridad y escalamiento en la respuesta y en la propuesta. | `agent/skills/troubleshooting.md` |
+| **Estado y memoria** | Estado del diagnóstico (equipo, evidencia, acciones hechas, propuesta y versiones) en un checkpointer SQLite por `thread_id`: un diagnóstico pausado se retoma en otra sesión (`--pendientes`, `--reanudar`). | `agent/estado.py` |
+| **HITL** | La propuesta de intervención queda pendiente hasta que un responsable la aprueba, la modifica (se regenera con su indicación) o la rechaza. Solo si se aprueba se emite la orden de trabajo. | `agent/propuesta.py`, `agent/graph.py` (nodos `aprobacion`, `emitir_orden`) |
+| **Integraciones externas** | Ollama (API HTTP local), Qdrant (base vectorial), SQLite, y la búsqueda web por un servidor MCP propio contra la API de Brave Search, restringida a una allowlist de dominios. | `web/` |
+| **Validación** | Las citas se validan contra la evidencia recuperada; la fidelidad se chequea por afirmación; las verificaciones de la propuesta sin respaldo se descartan antes de mostrarla. | `agent/citas.py`, `agent/fidelidad.py` |
+
+## Decisiones técnicas
+
+- **Agente único y no multiagente.** El flujo es secuencial (identificar → buscar → responder → aprobar) y todas las decisiones comparten el mismo contexto: equipo, evidencia y propuesta. Repartirlo en varios agentes sumaría coordinación sin mejorar el diagnóstico.
+- **LangGraph.** `interrupt()` y el checkpointer dan las dos pausas (dato faltante y aprobación) con estado persistente sin código propio de sesiones. El grafo explícito hace visible y testeable cada decisión.
+- **Modelo local qwen3.5:4b.** Los manuales propietarios y el historial de la empresa no pueden salir de la máquina, así que nada se manda a APIs externas por defecto. El 4B entra en 8 GB de VRAM junto con los embeddings. Se midió el 9B como opción (ver Resultados): cita mejor, pero tarda ~50 % más y necesita más GPU.
+- **Router con JSON validado en lugar de tool calling nativo.** Con un modelo de 4B, una salida estructurada con esquema y enum de acciones es más confiable que el tool calling libre. Además, permite aplicar guardas y un router de reglas de respaldo, de modo que el agente nunca se traba ni entra en bucle.
+- **RAG sí, y con citas por página.** El conocimiento está en manuales de cientos de páginas que no entran en el contexto. En mantenimiento, una respuesta sin la página que la respalda no se puede verificar. Se eligió retrieval **híbrido** (BGE-M3 multilingüe + BM25 con RRF) porque las consultas están en español y los manuales en inglés, y los códigos de falla y los parámetros requieren coincidencia exacta. Se usa **filtrado por metadatos del catálogo** (clase, modelo, secciones de fallas), que fue lo que más mejoró el resultado. No se usa **re-ranker** porque se midió y empeora.
+- **Historial como tool separada.** Un caso resuelto en otro pozo y la instrucción del fabricante tienen distinto peso: tenerlos en colecciones y tools separadas permite que el agente decida cuál consultar y que la respuesta los distinga.
+- **Persistencia en SQLite.** Es un archivo local sin servidor, suficiente para un técnico y una sesión que se retoma después.
+- **HITL sobre la propuesta de intervención, no sobre la respuesta.** La respuesta es informativa; lo que tiene consecuencias es intervenir el equipo. Por eso la pausa está antes de emitir la orden de trabajo, y la propuesta solo conserva verificaciones con respaldo en el manual o en el historial, nunca solo en la web.
+- **Búsqueda web opcional y apagada por defecto.** Rompe el "100 % local", así que se activa a propósito. Corre como servidor MCP para aislarla del agente, y el cliente vuelve a filtrar los dominios sin confiar en el servidor.
 
 ## Stack
 
-Python 3.12 · uv · Ollama (Qwen 3.5) · LangGraph · sentence-transformers (BGE-M3) · Qdrant · PyMuPDF · OCRmyPDF/Tesseract · pytest
+Python 3.12 · uv · Ollama (Qwen 3.5) · LangGraph · sentence-transformers (BGE-M3) · Qdrant · SQLite · MCP · PyMuPDF · OCRmyPDF/Tesseract · pytest
 
 ## Requisitos
 
@@ -102,7 +164,7 @@ Validar en ambos casos: `uv run python -m troubleshooting_agent.catalog validate
 
 Campos y taxonomía del catálogo: ver `convenciones` y `taxonomia` en [catalogo_documentos.json](data/catalog/catalogo_documentos.json).
 
-## Uso
+## Ejecución y uso
 
 ```bash
 uv run python -m troubleshooting_agent.catalog list         # qué documentos entran según CORPUS
@@ -142,6 +204,7 @@ uv run python -m troubleshooting_agent.agent --pendientes
 #    576e71132ca1  2026-11-21T11:53  esperando aprobación   el variador del pozo para por ...
 uv run python -m troubleshooting_agent.agent --reanudar 576e71132ca1 --responsable "Supervisor"
 #    » a
+#    Comentario (opcional) »
 #    ✔ Propuesta aprobada. Orden de trabajo simulada OT-20261121-115512-576e7113:
 #      artifacts/ordenes/OT-20261121-115512-576e7113.md
 ```
@@ -190,7 +253,6 @@ src/troubleshooting_agent/
                 fidelidad por afirmación, propuesta + orden de trabajo, estado (SQLite)
     skills/     skill de troubleshooting (procedimiento, seguridad, escalamiento)
 tests/
-notebooks/
 data/eval/       preguntas de evaluación con doc + página esperados
 artifacts/      reportes de evaluación; estado/ y ordenes/ (locales, no versionados)
 ```
@@ -210,7 +272,7 @@ artifacts/      reportes de evaluación; estado/ y ordenes/ (locales, no version
 - [x] Búsqueda web restringida a una allowlist, vía MCP (opcional, apagada por defecto)
 - [ ] OCR de escaneados y corpus completo (opcional)
 
-## Resultados (corpus demo, 21/11)
+## Evaluación y resultados (corpus demo)
 
 Set de evaluación: 20 preguntas de troubleshooting sobre los manuales públicos (PowerFlex 700 / 750, FLUXUS F532WD) con documento y página esperados (`data/eval/preguntas.jsonl`). Se revisaron una por una contra el texto de cada página (`scripts/ficha_revision.py`): ninguna página esperada estaba mal, pero se agregó la página equivalente del manual en español en las preguntas del PowerFlex 700 que solo aceptaban la versión en inglés, y se ampliaron los rangos de las dos preguntas de regulación de bus hasta el final de su sección.
 
