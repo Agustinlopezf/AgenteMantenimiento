@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Agente de troubleshooting de mantenimiento — TFI AI Agent Developer (ITBA)</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 18mm 17mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Noto Sans", "DejaVu Sans", Arial, sans-serif; font-size: 10.2pt; line-height: 1.45; color: #1d2430; }
+  h1 { font-size: 21pt; margin: 0 0 4pt; color: #12263f; line-height: 1.2; }
+  .sub { color: #4a5668; font-size: 11pt; margin: 0 0 14pt; }
+  h2 { font-size: 13.5pt; color: #12263f; border-bottom: 1.5px solid #2c7a9b; padding-bottom: 2pt; margin: 18pt 0 7pt; break-after: avoid; }
+  h3 { font-size: 11pt; color: #12263f; margin: 11pt 0 4pt; break-after: avoid; }
+  p { margin: 0 0 6pt; }
+  ul, ol { margin: 0 0 7pt; padding-left: 17pt; }
+  li { margin-bottom: 2.5pt; }
+  code { white-space: nowrap; font-family: "DejaVu Sans Mono", monospace; font-size: 8.6pt; background: #eef2f6; padding: 0 2.5px; border-radius: 2px; }
+  pre { font-family: "DejaVu Sans Mono", monospace; font-size: 8.2pt; background: #f3f6f9; border: 1px solid #d8e0e8; border-radius: 3px; padding: 6pt 8pt; margin: 0 0 8pt; white-space: pre-wrap; line-height: 1.35; break-inside: avoid; }
+  pre code { white-space: pre-wrap; background: none; padding: 0; font-size: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 2pt 0 9pt; font-size: 9pt; }
+  tr { break-inside: avoid; }
+  th { break-after: avoid; }
+  th, td { border: 1px solid #cfd8e2; padding: 3pt 5pt; vertical-align: top; text-align: left; }
+  th { background: #12263f; color: #fff; font-weight: 600; }
+  td.n, th.n { text-align: center; white-space: nowrap; }
+  tr.best td { background: #eaf5f0; font-weight: 600; }
+  .meta { border: 1px solid #cfd8e2; border-left: 4px solid #2c7a9b; background: #f6f9fb; padding: 7pt 10pt; margin-bottom: 8pt; }
+  .meta p { margin: 0 0 2pt; }
+  .nota { font-size: 9pt; color: #4a5668; }
+  .diagrama { text-align: center; margin: 4pt 0 6pt; break-inside: avoid; }
+  .diagrama svg { max-width: 100%; height: auto; max-height: 150mm; }
+  .salto { break-before: page; }
+  .k { white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<h1>Agente de troubleshooting de mantenimiento</h1>
+<p class="sub">Trabajo Final Integrador · Certificación Profesional en AI Agent Developer · ITBA Educación Ejecutiva</p>
+
+<div class="meta">
+  <p><b>Repositorio:</b> https://github.com/Agustinlopezf/AgenteMantenimiento (versión entregada: tag <code>v1.0-tfi</code>)</p>
+  <p><b>Arquitectura:</b> agente único (LangGraph) · RAG híbrido · HITL con orden de trabajo simulada · 100 % local por defecto</p>
+</div>
+
+<h2>1. Nombre del proyecto</h2>
+<p>Agente de troubleshooting de mantenimiento: asistente de diagnóstico de fallas de equipos industriales de oil &amp; gas, basado en los manuales de los fabricantes y en el historial de fallas resueltas.</p>
+
+<h2>2. Integrantes</h2>
+<ul><li>Agustín Antonio López Fredes</li></ul>
+
+<h2>3. Problema</h2>
+<p>Cuando un equipo de campo para por una falla (el variador de frecuencia de un pozo, un motocompresor, un top drive), el técnico tiene que encontrar la causa en manuales de cientos de páginas, casi siempre en inglés y de distintos fabricantes, y en el historial de fallas de la empresa, que está en planillas. Ubicar el código de falla correcto en el manual del modelo correcto lleva tiempo con el equipo parado, y lo que ya se resolvió en otro pozo no siempre se aprovecha.</p>
+<p>Un asistente genérico no sirve: inventa valores de parámetros y procedimientos, y en mantenimiento eso es un riesgo operativo y de seguridad. Hace falta una respuesta con la página del manual que la respalda, y que ninguna intervención avance sin la aprobación de un responsable.</p>
+
+<h2>4. Usuario o destinatario</h2>
+<ul>
+  <li><b>Técnico de mantenimiento</b> (electricista o instrumentista de campo): describe el síntoma en español y recibe causas probables, verificaciones y acciones, cada una con la cita del manual o del caso previo que la respalda.</li>
+  <li><b>Responsable o supervisor de mantenimiento</b>: revisa la propuesta de intervención que arma el agente y la aprueba, la modifica o la rechaza antes de que se emita la orden de trabajo.</li>
+</ul>
+
+<h2>5. Descripción de la solución</h2>
+<p>El técnico describe la falla en español (por ejemplo, <i>"el variador del pozo para por sobretensión en el bus"</i>). El agente:</p>
+<ol>
+  <li><b>Identifica el equipo</b> (clase, fabricante, modelo, código de falla) contra el catálogo de documentos.</li>
+  <li><b>Decide en cada paso qué hacer</b>: buscar en el manual del fabricante, buscar casos similares en el historial de fallas, pedir un dato faltante al técnico (por ejemplo, el modelo exacto) o responder.</li>
+  <li><b>Responde en español</b> con causas probables, verificaciones, acciones y criterios de escalamiento, citando <code>doc_id</code> + página, y chequea <b>por afirmación</b> que la página citada respalde lo que dice.</li>
+  <li><b>Arma una propuesta de intervención</b> (seguridad previa, verificaciones con cita, intervención) y <b>se detiene</b> hasta que un responsable la aprueba, la modifica o la rechaza. Si se aprueba, emite una <b>orden de trabajo simulada</b>.</li>
+</ol>
+<p>El estado de cada diagnóstico persiste en SQLite: se puede dejar pendiente y retomarlo en otra sesión. Todo corre en la máquina local con modelos open source.</p>
+
+<h2>6. Arquitectura</h2>
+<div class="diagrama">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 505" width="700" height="505"><defs>
+<marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d4b5c"/></marker>
+<marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d4b5c"/></marker>
+</defs><rect x="10" y="80" width="680" height="335" rx="10" fill="#f8fbfd" stroke="#2c7a9b" stroke-width="1.8"/>
+<text x="24" y="99" font-size="11.5" font-weight="700" fill="#2c7a9b" font-family="Noto Sans, DejaVu Sans, Arial">Agente · grafo LangGraph</text>
+<rect x="20" y="15" width="120" height="40" rx="20" fill="#f1f3f6" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="80.0" y="39.0" text-anchor="middle" font-size="11" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">Técnico · CLI</text>
+<rect x="225" y="10" width="130" height="50" rx="6" fill="#e3eef8" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="290.0" y="32.1" text-anchor="middle" font-size="11" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">Qdrant · manuales</text>
+<text x="290.0" y="45.8" text-anchor="middle" font-size="10"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">BGE-M3 + BM25 · RRF</text>
+<rect x="375" y="10" width="110" height="50" rx="6" fill="#e3eef8" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="430.0" y="32.1" text-anchor="middle" font-size="11" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">Qdrant · historial</text>
+<text x="430.0" y="45.8" text-anchor="middle" font-size="10"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">de fallas</text>
+<rect x="505" y="10" width="150" height="50" rx="6" fill="#e3eef8" stroke="#5b6b7f" stroke-width="1.3" stroke-dasharray="5,4"/>
+<text x="580.0" y="32.1" text-anchor="middle" font-size="11" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">Servidor MCP (stdio)</text>
+<text x="580.0" y="45.8" text-anchor="middle" font-size="10"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">API Brave · allowlist</text>
+<rect x="120" y="112" width="100" height="40" rx="6" fill="#fbe9e7" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="170.0" y="129.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">pedir_datos</text>
+<text x="170.0" y="142.3" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">pausa: dato faltante</text>
+<rect x="240" y="112" width="100" height="40" rx="6" fill="#e4f3ea" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="290.0" y="129.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">buscar_manual</text>
+<text x="290.0" y="142.3" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">tool</text>
+<rect x="380" y="112" width="100" height="40" rx="6" fill="#e4f3ea" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="430.0" y="129.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">buscar_historial</text>
+<text x="430.0" y="142.3" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">tool</text>
+<rect x="530" y="112" width="100" height="40" rx="6" fill="#e4f3ea" stroke="#5b6b7f" stroke-width="1.3" stroke-dasharray="5,4"/>
+<text x="580.0" y="129.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">buscar_web</text>
+<text x="580.0" y="142.3" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">tool opcional</text>
+<rect x="20" y="205" width="150" height="40" rx="6" fill="#ffffff" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="95.0" y="222.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">identificar_equipo</text>
+<text x="95.0" y="235.3" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">(catálogo)</text>
+<polygon points="218,225 290,192 362,225 290,258" fill="#fff6dc" stroke="#5b6b7f" stroke-width="1.3"/>
+<text x="290" y="222.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">decidir</text>
+<text x="290" y="235.3" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">router + guardas</text>
+<rect x="400" y="205" width="120" height="40" rx="6" fill="#ffffff" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="460.0" y="222.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">responder</text>
+<text x="460.0" y="235.3" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">citas + fidelidad</text>
+<rect x="550" y="205" width="130" height="40" rx="6" fill="#ffffff" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="615.0" y="222.3" text-anchor="middle" font-size="10" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">proponer_intervencion</text>
+<text x="615.0" y="234.8" text-anchor="middle" font-size="9"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">propuesta con citas</text>
+<polygon points="551,322 615,290 679,322 615,354" fill="#fbe9e7" stroke="#5b6b7f" stroke-width="1.3"/>
+<text x="615" y="319.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">aprobacion</text>
+<text x="615" y="332.3" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">pausa · HITL</text>
+<rect x="380" y="302" width="120" height="40" rx="6" fill="#ffffff" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="440.0" y="325.8" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">emitir_orden</text>
+<ellipse cx="615" cy="388" rx="24" ry="12" fill="#ffffff" stroke="#5b6b7f" stroke-width="1.3"/>
+<text x="615" y="391.6" text-anchor="middle" font-size="10"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">fin</text>
+<rect x="20" y="440" width="160" height="56" rx="6" fill="#fff6dc" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="100.0" y="458.7" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">LLM local · Ollama</text>
+<text x="100.0" y="471.8" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">qwen3.5:4b</text>
+<text x="100.0" y="484.9" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">decidir · responder · propuesta</text>
+<rect x="200" y="440" width="160" height="56" rx="6" fill="#fff6dc" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="280.0" y="458.7" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">Skill troubleshooting.md</text>
+<text x="280.0" y="471.8" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">procedimiento · seguridad</text>
+<text x="280.0" y="484.9" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">escalamiento</text>
+<rect x="380" y="440" width="140" height="56" rx="6" fill="#f1f3f6" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="450.0" y="458.7" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">Orden de trabajo</text>
+<text x="450.0" y="471.8" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">simulada</text>
+<text x="450.0" y="484.9" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">artifacts/ordenes/</text>
+<rect x="540" y="440" width="150" height="56" rx="6" fill="#e3eef8" stroke="#5b6b7f" stroke-width="1.3" />
+<text x="615.0" y="458.7" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">SQLite · checkpointer</text>
+<text x="615.0" y="471.8" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">estado por thread_id</text>
+<text x="615.0" y="484.9" text-anchor="middle" font-size="9.5"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">pausar y reanudar</text>
+<line x1="80" y1="55" x2="80" y2="203" stroke="#3d4b5c" stroke-width="1.3"   marker-end="url(#af)"/>
+<text x="86" y="72" text-anchor="start" font-size="9.5" font-style="italic" fill="#4a5668" font-family="Noto Sans, DejaVu Sans, Arial">síntoma en español</text>
+<line x1="170" y1="225" x2="216" y2="225" stroke="#3d4b5c" stroke-width="1.3"   marker-end="url(#af)"/>
+<line x1="262" y1="203" x2="198" y2="154" stroke="#3d4b5c" stroke-width="1.3"   marker-end="url(#af)"/>
+<line x1="150" y1="152" x2="128" y2="203" stroke="#3d4b5c" stroke-width="1.3"   marker-end="url(#af)"/>
+<line x1="290" y1="192" x2="290" y2="154" stroke="#3d4b5c" stroke-width="1.3"  marker-start="url(#ai)" marker-end="url(#af)"/>
+<line x1="318" y1="202" x2="425" y2="154" stroke="#3d4b5c" stroke-width="1.3"  marker-start="url(#ai)" marker-end="url(#af)"/>
+<line x1="346" y1="214" x2="575" y2="154" stroke="#3d4b5c" stroke-width="1.3" stroke-dasharray="5,4" marker-start="url(#ai)" marker-end="url(#af)"/>
+<line x1="362" y1="225" x2="398" y2="225" stroke="#3d4b5c" stroke-width="1.3"   marker-end="url(#af)"/>
+<line x1="520" y1="225" x2="548" y2="225" stroke="#3d4b5c" stroke-width="1.3"   marker-end="url(#af)"/>
+<line x1="290" y1="110" x2="290" y2="62" stroke="#3d4b5c" stroke-width="1.3"  marker-start="url(#ai)" marker-end="url(#af)"/>
+<line x1="430" y1="110" x2="430" y2="62" stroke="#3d4b5c" stroke-width="1.3"  marker-start="url(#ai)" marker-end="url(#af)"/>
+<line x1="580" y1="110" x2="580" y2="62" stroke="#3d4b5c" stroke-width="1.3" stroke-dasharray="5,4" marker-start="url(#ai)" marker-end="url(#af)"/>
+<line x1="615" y1="245" x2="615" y2="288" stroke="#3d4b5c" stroke-width="1.3"   marker-end="url(#af)"/>
+<path d="M 679 322 C 700 300, 700 262, 672 247" fill="none" stroke="#3d4b5c" stroke-width="1.3" marker-end="url(#af)"/>
+<text x="684" y="290" text-anchor="end" font-size="9.5" font-style="italic" fill="#4a5668" font-family="Noto Sans, DejaVu Sans, Arial">modificar</text>
+<line x1="551" y1="322" x2="502" y2="322" stroke="#3d4b5c" stroke-width="1.3"   marker-end="url(#af)"/>
+<text x="527" y="315" text-anchor="middle" font-size="9.5" font-style="italic" fill="#4a5668" font-family="Noto Sans, DejaVu Sans, Arial">aprobar</text>
+<line x1="615" y1="354" x2="615" y2="374" stroke="#3d4b5c" stroke-width="1.3"   marker-end="url(#af)"/>
+<text x="624" y="368" text-anchor="start" font-size="9.5" font-style="italic" fill="#4a5668" font-family="Noto Sans, DejaVu Sans, Arial">rechazar</text>
+<line x1="440" y1="342" x2="450" y2="438" stroke="#3d4b5c" stroke-width="1.3"   marker-end="url(#af)"/>
+<line x1="100" y1="438" x2="100" y2="417" stroke="#3d4b5c" stroke-width="1.3" stroke-dasharray="5,4"  marker-end="url(#af)"/>
+<line x1="280" y1="438" x2="280" y2="417" stroke="#3d4b5c" stroke-width="1.3" stroke-dasharray="5,4"  marker-end="url(#af)"/>
+<line x1="615" y1="438" x2="615" y2="417" stroke="#3d4b5c" stroke-width="1.3" stroke-dasharray="5,4" marker-start="url(#ai)" marker-end="url(#af)"/></svg>
+</div>
+<p class="nota">Flechas dobles: la tool consulta su fuente y el flujo vuelve a <code>decidir</code>. Después de <code>pedir_datos</code> se vuelve a identificar el equipo con el dato nuevo. El LLM y la skill intervienen en <code>decidir</code>, <code>responder</code> y <code>proponer_intervencion</code>. El checkpointer SQLite guarda el estado de todo el grafo: por eso las dos pausas se pueden retomar en otra sesión. Punteado: opcional (búsqueda web, apagada por defecto).</p>
+
+<table>
+  <tr><th style="width:19%">Componente</th><th>Qué es y dónde interviene</th><th style="width:23%">Código</th></tr>
+  <tr><td><b>LLM</b></td><td>qwen3.5:4b en Ollama, local. Interviene en tres puntos: el <b>router</b> decide la próxima acción (JSON validado contra un esquema), <b>responder</b> redacta el diagnóstico y <b>proponer_intervencion</b> arma la propuesta. Sin Ollama, el agente avisa y sigue con reglas (modo simulado).</td><td><code>agent/llm.py</code>, <code>agent/router.py</code></td></tr>
+  <tr><td><b>Tools</b></td><td><code>buscar_manual</code>: manuales del fabricante, filtrados por clase y modelo y priorizando las secciones de fallas. <code>buscar_historial</code>: fallas ya resueltas, en una colección separada. <code>buscar_web</code> (opcional): vía MCP. Cada resultado se convierte en evidencia citable.</td><td><code>agent/tools.py</code></td></tr>
+  <tr><td><b>Decisión agéntica</b></td><td>En cada paso el router elige entre buscar en el manual, buscar en el historial, pedir un dato o responder. Guardas: sin acciones repetidas, como máximo 2 pedidos de datos y 4 pasos; si el LLM falla o devuelve algo inválido, decide un router de reglas. La CLI muestra la traza (acción, quién decidió y por qué).</td><td><code>agent/router.py</code></td></tr>
+  <tr><td><b>Skill</b></td><td>Procedimiento de troubleshooting, chequeos de seguridad (LOTO, bus DC cargado, presión) y criterios de escalamiento, en Markdown. Cada sección se inyecta donde corresponde: el procedimiento en el router; seguridad y escalamiento en la respuesta y en la propuesta.</td><td><code>agent/skills/troubleshooting.md</code></td></tr>
+  <tr><td><b>Estado y memoria</b></td><td>Estado del diagnóstico (equipo, evidencia, acciones hechas, propuesta y sus versiones) en un checkpointer SQLite por <code>thread_id</code>. Un diagnóstico pausado se retoma en otra sesión (<code>--pendientes</code>, <code>--reanudar</code>).</td><td><code>agent/estado.py</code></td></tr>
+  <tr><td><b>HITL</b></td><td>Nodo <code>aprobacion</code>: la propuesta queda pendiente (<code>interrupt()</code>) hasta que un responsable la aprueba, la modifica (se regenera con su indicación) o la rechaza. Solo si se aprueba se emite la orden de trabajo.</td><td><code>agent/graph.py</code>, <code>agent/propuesta.py</code></td></tr>
+  <tr><td><b>Integraciones externas</b></td><td>Ollama (API HTTP local), Qdrant (base vectorial local), SQLite y búsqueda web mediante un <b>servidor MCP</b> propio contra la API de Brave Search, restringida a una allowlist de dominios.</td><td><code>web/</code></td></tr>
+  <tr><td><b>Validación</b></td><td>Las citas se validan contra la evidencia recuperada; la fidelidad se chequea por afirmación; las verificaciones de la propuesta sin respaldo se descartan antes de mostrarla.</td><td><code>agent/citas.py</code>, <code>agent/fidelidad.py</code></td></tr>
+</table>
+
+<h3>Flujo principal</h3>
+<p><code>identificar_equipo</code> → <code>decidir</code> → (<code>buscar_historial</code> / <code>buscar_manual</code> / <code>pedir_datos</code>, en el orden que decida el router, volviendo a <code>decidir</code> después de cada una) → <code>responder</code> → <code>proponer_intervencion</code> → <code>aprobacion</code> (pausa) → <code>emitir_orden</code> o fin. Antes, una ingesta offline extrae el texto de los PDFs por página, lo divide en chunks con los metadatos del catálogo y lo indexa en Qdrant.</p>
+
+<h2>7. Decisiones técnicas</h2>
+<ul>
+  <li><b>Agente único, no multiagente.</b> El flujo es secuencial (identificar → buscar → responder → aprobar) y todas las decisiones comparten el mismo contexto: equipo, evidencia y propuesta. Repartirlo en varios agentes agregaría coordinación sin mejorar el diagnóstico.</li>
+  <li><b>LangGraph.</b> <code>interrupt()</code> y el checkpointer resuelven las dos pausas (dato faltante y aprobación) con estado persistente, sin código propio de sesiones. El grafo explícito hace visible y testeable cada decisión.</li>
+  <li><b>Modelo local qwen3.5:4b.</b> Los manuales propietarios y el historial de la empresa no pueden salir de la máquina, así que por defecto no se usan APIs externas. El 4B entra en 8 GB de VRAM junto con los embeddings. Se midió el 9B como alternativa: cita mejor, pero tarda ~50 % más y necesita más GPU.</li>
+  <li><b>Router con JSON validado en lugar de tool calling nativo.</b> Con un modelo de 4B, una salida estructurada con esquema y una lista cerrada de acciones es más confiable. Además permite aplicar guardas y un router de reglas de respaldo: el agente nunca se traba ni entra en bucle.</li>
+  <li><b>RAG sí, con citas por página.</b> El conocimiento está en manuales de cientos de páginas que no entran en el contexto, y en mantenimiento una respuesta sin la página que la respalda no se puede verificar. Retrieval <b>híbrido</b> (BGE-M3 multilingüe + BM25 con fusión RRF): las consultas están en español y los manuales en inglés, y los códigos de falla y parámetros necesitan coincidencia exacta. El <b>filtro por metadatos del catálogo</b> (clase, modelo, secciones de fallas) fue lo que más mejoró el resultado. Se probó un <b>re-ranker</b> y no se incorporó porque empeoró las métricas.</li>
+  <li><b>Historial como tool separada.</b> Un caso resuelto en otro pozo y la instrucción del fabricante no tienen el mismo peso. Separarlos permite que el agente decida cuál consultar y que la respuesta los distinga.</li>
+  <li><b>Qué se persiste.</b> En SQLite, el estado completo de cada diagnóstico por <code>thread_id</code>: pregunta, equipo identificado, evidencia, acciones hechas, propuesta y sus versiones, y decisión del responsable. Las órdenes de trabajo aprobadas se guardan en <code>.md</code> y <code>.json</code>. Es un archivo local sin servidor, suficiente para el caso.</li>
+  <li><b>Qué requiere HITL.</b> La <b>intervención sobre el equipo</b>: la orden de trabajo no se emite sin aprobación. La respuesta es informativa y no pasa por aprobación. La propuesta solo conserva verificaciones respaldadas por el manual o por el historial, nunca solo por una fuente web. Pedir un dato faltante también pausa el grafo, pero es comportamiento agéntico, no HITL.</li>
+  <li><b>Búsqueda web opcional y apagada por defecto.</b> Rompe el "100 % local", así que se activa explícitamente. Corre como servidor MCP aislado del agente, y el cliente vuelve a filtrar los dominios sin confiar en el servidor.</li>
+</ul>
+
+<h2>8. Instalación</h2>
+<p><b>Requisitos:</b> Linux (probado en Ubuntu 24.04), <a href="https://docs.astral.sh/uv/">uv</a>, <a href="https://ollama.com/">Ollama</a>. GPU NVIDIA recomendada (driver ≥ 560); la configuración por defecto entra en 8 GB de VRAM. Sin GPU funciona más lento (embeddings en CPU) o en modo simulado.</p>
+<pre><code>git clone https://github.com/Agustinlopezf/AgenteMantenimiento.git
+cd AgenteMantenimiento
+uv sync                         # dependencias (pyproject.toml + uv.lock)
+ollama pull qwen3.5:4b          # modelo local
+cp .env.example .env
+
+# Corpus de demo: los 6 manuales públicos (Rockwell PowerFlex y FLEXIM FLUXUS)
+uv run python scripts/descargar_manuales_publicos.py
+#   Si el sitio rechaza la descarga automática (Rockwell responde HTTP 403), el script
+#   lista los links: bajarlos con el navegador a data/raw/ y volver a correrlo
+#   (los renombra y verifica el sha256).
+
+uv run python -m troubleshooting_agent.catalog validate   # valida el catálogo
+uv run python -m troubleshooting_agent.ingest             # PDFs → chunks con metadatos
+uv run python -m troubleshooting_agent.retrieval.index    # embeddings BGE-M3 + Qdrant local
+uv run pytest                                             # 147 tests, sin red, GPU ni Ollama</code></pre>
+<p class="nota">Los manuales propietarios y el historial real de la empresa no están en el repositorio. Con <code>CORPUS=demo</code> se usan solo los manuales públicos y un historial sintético de 24 casos. Verificado desde un clon limpio: la ingesta tarda ~3 s y la indexación ~2,5 min con GPU.</p>
+
+<h2>9. Configuración</h2>
+<p>Variables en <code>.env</code> (plantilla versionada: <code>.env.example</code>, sin credenciales reales):</p>
+<table>
+  <tr><th style="width:24%">Variable</th><th style="width:18%">Default</th><th>Descripción</th></tr>
+  <tr><td><code>USE_REAL_LLM</code></td><td><code>false</code></td><td><code>true</code> = usa Ollama; <code>false</code> = modo simulado (router y propuesta por reglas).</td></tr>
+  <tr><td><code>LLM_MODEL</code></td><td><code>qwen3.5:4b</code></td><td>Modelo de Ollama. Opcional: <code>qwen3.5:9b</code> (con 8 GB de VRAM, usar <code>EMBEDDING_DEVICE=cpu</code>).</td></tr>
+  <tr><td><code>OLLAMA_BASE_URL</code></td><td><code>http://localhost:11434</code></td><td>URL de Ollama.</td></tr>
+  <tr><td><code>EMBEDDING_MODEL</code></td><td><code>BAAI/bge-m3</code></td><td>Mismo modelo para indexar y consultar.</td></tr>
+  <tr><td><code>EMBEDDING_DEVICE</code></td><td><code>auto</code></td><td><code>auto</code>, <code>cuda</code> o <code>cpu</code>.</td></tr>
+  <tr><td><code>CORPUS</code></td><td><code>demo</code></td><td><code>demo</code> = solo documentos públicos; <code>completo</code> = todo lo indexable.</td></tr>
+  <tr><td><code>RETRIEVAL_MODE</code></td><td><code>hibrido</code></td><td><code>hibrido</code> (denso + BM25 con RRF), <code>denso</code> o <code>bm25</code>.</td></tr>
+  <tr><td><code>USE_QDRANT</code></td><td><code>true</code></td><td><code>false</code> = índice en memoria con el mismo contrato.</td></tr>
+  <tr><td><code>STATE_DB</code></td><td><code>artifacts/estado/checkpoints.sqlite</code></td><td>Estado persistente de los diagnósticos.</td></tr>
+  <tr><td><code>ORDENES_DIR</code></td><td><code>artifacts/ordenes</code></td><td>Órdenes de trabajo simuladas.</td></tr>
+  <tr><td><code>FIDELIDAD_LLM</code></td><td><code>false</code></td><td><code>true</code> = además del chequeo léxico, un juez LLM revisa cada afirmación.</td></tr>
+  <tr><td><code>RERANKER</code></td><td>(vacío)</td><td>Cross-encoder opcional (medido: empeora en este corpus).</td></tr>
+  <tr><td><code>WEB_SEARCH</code></td><td><code>false</code></td><td><code>true</code> = habilita la búsqueda web por MCP.</td></tr>
+  <tr><td><code>WEB_SEARCH_ALLOWLIST</code></td><td><code>rockwellautomation.com</code></td><td>Dominios permitidos para la búsqueda web.</td></tr>
+  <tr><td><code>BRAVE_API_KEY</code></td><td>(vacía)</td><td>Clave de la API de Brave Search. Va solo en <code>.env</code>, nunca en el repositorio.</td></tr>
+</table>
+
+<h2>10. Ejecución</h2>
+<p>La interfaz es una CLI conversacional. Para usar el LLM real: <code>USE_REAL_LLM=true</code> en <code>.env</code> y Ollama corriendo.</p>
+<pre><code>uv run python -m troubleshooting_agent.agent "&lt;descripción de la falla&gt;"   # una consulta
+uv run python -m troubleshooting_agent.agent                              # modo interactivo
+uv run python -m troubleshooting_agent.agent --pendientes                 # diagnósticos pausados
+uv run python -m troubleshooting_agent.agent --reanudar &lt;thread_id&gt;      # retomar uno</code></pre>
+
+<h2>11. Uso</h2>
+<p>Recorrido principal reproducible con el corpus de demo. Funciona también sin Ollama (<code>USE_REAL_LLM=false</code>): el router y la propuesta se arman con reglas.</p>
+<pre><code># 1. Consulta incompleta: el agente pide el modelo, busca y arma la propuesta
+uv run python -m troubleshooting_agent.agent "el variador del pozo para por sobretensión en el bus"
+   · equipo: clase=variador_frecuencia, modelo=¿?, código=-
+   1. decide pedir_datos [LLM]: Falta el modelo exacto del variador ...
+   ❓ ¿Cuál es el modelo exacto del variador de frecuencia?
+   » PowerFlex 755, código F5
+   · equipo: clase=variador_frecuencia, modelo=PowerFlex 755, código=F5
+   2. decide buscar_manual [LLM]: consultar el manual del fabricante para la falla F5 ...
+      → 6 resultados · filtros clase_equipo, modelos=PowerFlex 755, prioridad=secciones de fallas
+   ... (buscar_historial, responder) ...
+   ... diagnóstico con citas [rok-750-pm001-en, p. 347], [historial, caso S-002] ...
+   Fidelidad por afirmación: n/N respaldadas ...
+   ══ PROPUESTA DE INTERVENCIÓN · pendiente de aprobación ══
+   [a]probar / [m]odificar / [r]echazar / [p]ausar » m
+   ¿Qué hay que cambiar? » agregar medir la tensión de línea antes de tocar parámetros
+   Responsable que decide » J. Pérez
+   ... propuesta v2 con el cambio ...
+   [a]probar / [m]odificar / [r]echazar / [p]ausar » p     ← queda pendiente en SQLite
+
+# 2. Otra sesión (o después de cerrar la terminal)
+uv run python -m troubleshooting_agent.agent --pendientes
+   e4d61892d6f0  2026-12-08T16:25  esperando aprobación   el variador del pozo para por ...
+uv run python -m troubleshooting_agent.agent --reanudar e4d61892d6f0 --responsable "Supervisor"
+   » a
+   Comentario (opcional) »
+   ✔ Propuesta aprobada. Orden de trabajo simulada OT-20261208-162607-e4d61892:
+     artifacts/ordenes/OT-20261208-162607-e4d61892.md</code></pre>
+<p>En el recorrido se ve el flujo completo: <b>entrada del técnico → decisión del agente</b> (pedir el modelo, luego historial y manual) <b>→ uso de tools → resultado con citas → intervención humana</b> (modificar, pausar y aprobar) <b>→ orden de trabajo</b>.</p>
+
+<h2>12. Evaluación</h2>
+<h3>Qué se probó y con qué casos</h3>
+<ul>
+  <li><b>Tests automáticos</b> (<code>uv run pytest</code>, 147 tests, sin red, GPU ni Ollama): catálogo y taxonomía, ingesta, retrieval híbrido, las tools, el router y sus guardas, citas, fidelidad, el circuito de HITL con persistencia (pausar, reanudar, modificar, aprobar, rechazar), la orden de trabajo y la búsqueda web por MCP con un backend simulado (incluido el filtro de dominios).</li>
+  <li><b>Set de evaluación</b> (<code>data/eval/preguntas.jsonl</code>): 20 preguntas de troubleshooting sobre los manuales públicos (PowerFlex 700 y 750, FLUXUS F532WD), cada una con el documento y la página esperados. Se revisaron una por una contra el texto de cada página.</li>
+  <li><b>Recorrido de punta a punta</b> desde un clon limpio del repositorio, siguiendo el README, con y sin LLM.</li>
+</ul>
+
+<h3>Retrieval: hit@k y MRR (<code>scripts/evaluar_retrieval.py</code>)</h3>
+<table>
+  <tr><th>Variante</th><th class="n">hit@1</th><th class="n">hit@3</th><th class="n">hit@10</th><th class="n">MRR@10</th></tr>
+  <tr><td>Denso (primer prototipo)</td><td class="n">0.30</td><td class="n">0.35</td><td class="n">0.55</td><td class="n">0.35</td></tr>
+  <tr><td>BM25</td><td class="n">0.25</td><td class="n">0.45</td><td class="n">0.70</td><td class="n">0.37</td></tr>
+  <tr><td>Híbrido (RRF)</td><td class="n">0.35</td><td class="n">0.45</td><td class="n">0.55</td><td class="n">0.41</td></tr>
+  <tr class="best"><td>Híbrido + prioridad a secciones de fallas (default)</td><td class="n">0.60</td><td class="n">0.80</td><td class="n">0.95</td><td class="n">0.72</td></tr>
+  <tr><td>Híbrido + fallas + re-ranker (bge-reranker-v2-m3)</td><td class="n">0.40</td><td class="n">0.50</td><td class="n">0.90</td><td class="n">0.51</td></tr>
+  <tr><td>Consulta del router + pregunta original (lo que hace el agente)</td><td class="n">0.50</td><td class="n">0.80</td><td class="n">0.95</td><td class="n">0.66</td></tr>
+</table>
+<p>El filtro por metadatos del catálogo es lo que más mejora el resultado, y BM25 aporta en códigos y nombres exactos. El re-ranker empeora el orden: prefiere páginas en español con texto corrido y relega las tablas de códigos en inglés, que son justamente las que responden. También es 3 veces más lento (~320 ms contra ~105 ms por búsqueda). Por eso queda apagado.</p>
+
+<h3>Agente de punta a punta (<code>scripts/evaluar_agente.py</code>, qwen3.5:4b, juez LLM activado)</h3>
+<table>
+  <tr><th>Métrica</th><th class="n">Corrida 1</th><th class="n">Corrida 2</th><th class="n">Corrida 3</th><th class="n">Corrida 4 (actual)</th></tr>
+  <tr><td>La evidencia recuperada incluye la página esperada</td><td class="n">80 %</td><td class="n">85 %</td><td class="n">90 %</td><td class="n">90 %</td></tr>
+  <tr><td>La respuesta cita la página esperada</td><td class="n">70 %</td><td class="n">65 %</td><td class="n">80 %</td><td class="n">80 %</td></tr>
+  <tr><td>Afirmaciones con cita respaldadas por la fuente</td><td class="n">68 %</td><td class="n">67 %</td><td class="n">72 %</td><td class="n">72 % (75 % con citas corregidas)</td></tr>
+  <tr><td>Respuestas con al menos una cita inválida</td><td class="n">8 / 20</td><td class="n">5 / 20</td><td class="n">4 / 20</td><td class="n">3 / 20</td></tr>
+  <tr><td>Propuestas que llegan a aprobación / verificaciones descartadas</td><td class="n">20 / 16</td><td class="n">19 / 13</td><td class="n">20 / 9</td><td class="n">19 / 11</td></tr>
+  <tr><td>Tiempo medio por consulta</td><td class="n">41 s</td><td class="n">39 s</td><td class="n">41 s</td><td class="n">38 s</td></tr>
+</table>
+<p class="nota">Corrida 1: base. Corrida 2: lista explícita de citas permitidas en el prompt. Corrida 3: fusión de consultas y corrección de citas corridas. Corrida 4: mismo código, con el set de evaluación revisado.</p>
+<p><b>Modelo grande (qwen3.5:9b, dos corridas):</b> cita la página esperada en el 85 % de las respuestas y casi no inventa citas (0–1 respuestas con cita inválida, contra 3–8 del 4B). La tasa de afirmaciones respaldadas queda en un rango similar (76–77 %). Tarda ~63 s por consulta y ocupa 6,7 GB de VRAM. El 4B sigue siendo el default porque corre en hardware más modesto.</p>
+<p><b>Trazabilidad:</b> en cada consulta la CLI muestra la acción decidida en cada paso, quién la decidió (LLM, reglas o guarda) y por qué, junto con la consulta usada, la cantidad de resultados, los filtros aplicados, los tiempos por etapa (router, retrieval, LLM, propuesta) y el chequeo de fidelidad por afirmación. Los reportes completos, pregunta por pregunta, están en <code>artifacts/eval_*.json</code>.</p>
+
+<h2>13. Limitaciones</h2>
+<ul>
+  <li>El agente asiste el diagnóstico; no reemplaza los procedimientos de seguridad ni el criterio del técnico.</li>
+  <li>Con el modelo por defecto (4B), entre el 20 y el 33 % de las afirmaciones no están respaldadas por la página que citan, según el juez y la corrida. El chequeo de fidelidad las marca y la propuesta descarta las verificaciones sin respaldo, pero no se reescribe el contenido.</li>
+  <li>El set de evaluación tiene 20 preguntas sobre 3 equipos: alcanza para comparar variantes, no para estimar el desempeño general. El historial sintético no fue revisado por un técnico.</li>
+  <li>El corpus público de demo cubre variadores de frecuencia y un caudalímetro. Los manuales propietarios (motocompresores, perforación, BOP) y el historial real no se distribuyen. Faltan manuales de algunos equipos (por ejemplo, WEG CFW900 y Lufkin SAM).</li>
+  <li>Algunos fabricantes rechazan la descarga automática de sus manuales: hay que bajarlos con el navegador (el script verifica el sha256).</li>
+  <li>Qdrant en modo local no admite dos procesos a la vez: no se puede correr el agente mientras corre la evaluación.</li>
+  <li>La búsqueda web devuelve los resúmenes del buscador, no el contenido verificado de la página, y depende de la cuota de la API.</li>
+  <li>Fuera de alcance: OCR de los documentos escaneados, lectura de planos, interfaz web e integración con un sistema de mantenimiento real (la orden de trabajo es simulada).</li>
+</ul>
+
+</body>
+</html>

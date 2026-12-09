@@ -1,6 +1,6 @@
 # Agente de troubleshooting de mantenimiento
 
-Trabajo final — **AI Agent Developer (ITBA)**.
+Trabajo final — **AI Agent Developer (ITBA)**. Documento de entrega: [PDF](docs/TFI_Agente_Troubleshooting_Mantenimiento.pdf).
 
 Agente que asiste en el diagnóstico de fallas de equipos industriales de oil & gas (variadores de frecuencia, controladores de pozo, motocompresores, top drive, BOP, instrumentación) a partir de manuales de fabricantes, instructivos internos e historial de fallas resueltas. Corre **100 % local** con modelos open source.
 
