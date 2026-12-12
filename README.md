@@ -37,7 +37,7 @@ Agente único (LangGraph) con un router que decide la próxima acción, tres too
 
 ```mermaid
 flowchart TB
-    T(["Técnico · CLI"]) -->|síntoma en español| IE
+    T(["Técnico · Web / CLI"]) -->|síntoma en español| IE
 
     subgraph AG["Agente (grafo LangGraph)"]
         IE["identificar_equipo<br/>(catálogo: clase, modelo, código)"] --> D{"decidir<br/>router LLM + guardas"}
@@ -71,11 +71,12 @@ flowchart TB
 |---|---|---|
 | **LLM** | qwen3.5:4b en Ollama, local. Decide la acción (JSON validado contra un esquema), redacta la respuesta y la propuesta. Sin Ollama, el agente avisa y sigue con reglas (modo simulado). | `agent/llm.py`, `agent/router.py` |
 | **Tools** | `buscar_manual` (manuales del fabricante, filtrados por clase/modelo y priorizando las secciones de fallas), `buscar_historial` (fallas ya resueltas, colección separada), `buscar_web` (opcional, vía MCP). Cada resultado se convierte en evidencia citable. | `agent/tools.py` |
-| **Decisión agéntica** | En cada paso el router elige entre buscar en el manual, buscar en el historial, pedir un dato o responder. Guardas: sin acciones repetidas, ≤ 2 pedidos de datos, ≤ 4 pasos; si el LLM falla o devuelve algo inválido, decide un router de reglas. La CLI muestra la traza (acción, quién decidió y por qué). | `agent/router.py` |
+| **Decisión agéntica** | En cada paso el router elige entre buscar en el manual, buscar en el historial, pedir un dato o responder. Guardas: sin acciones repetidas, ≤ 2 pedidos de datos, ≤ 4 pasos; si el LLM falla o devuelve algo inválido, decide un router de reglas. La web y la CLI muestran la traza (acción, quién decidió y por qué). | `agent/router.py` |
 | **Skill** | Procedimiento de troubleshooting, chequeos de seguridad y criterios de escalamiento, en Markdown. Cada sección se inyecta donde corresponde: procedimiento en el router, seguridad y escalamiento en la respuesta y en la propuesta. | `agent/skills/troubleshooting.md` |
 | **Estado y memoria** | Estado del diagnóstico (equipo, evidencia, acciones hechas, propuesta y versiones) en un checkpointer SQLite por `thread_id`: un diagnóstico pausado se retoma en otra sesión (`--pendientes`, `--reanudar`). | `agent/estado.py` |
 | **HITL** | La propuesta de intervención queda pendiente hasta que un responsable la aprueba, la modifica (se regenera con su indicación) o la rechaza. Solo si se aprueba se emite la orden de trabajo. | `agent/propuesta.py`, `agent/graph.py` (nodos `aprobacion`, `emitir_orden`) |
 | **Integraciones externas** | Ollama (API HTTP local), Qdrant (base vectorial), SQLite, y la búsqueda web por un servidor MCP propio contra la API de Brave Search, restringida a una allowlist de dominios. | `web/` |
+| **Interfaz** | App web (FastAPI + React) para el técnico y el responsable: consulta, pedido de datos, diagnóstico con citas, traza, propuesta con aprobar / modificar / rechazar y orden de trabajo. También una CLI con el mismo circuito. Las dos usan el mismo grafo y el mismo SQLite. | `api/`, `frontend/`, `agent/__main__.py` |
 | **Validación** | Las citas se validan contra la evidencia recuperada; la fidelidad se chequea por afirmación; las verificaciones de la propuesta sin respaldo se descartan antes de mostrarla. | `agent/citas.py`, `agent/fidelidad.py` |
 
 ## Decisiones técnicas
@@ -88,11 +89,12 @@ flowchart TB
 - **Historial como tool separada.** Un caso resuelto en otro pozo y la instrucción del fabricante tienen distinto peso: tenerlos en colecciones y tools separadas permite que el agente decida cuál consultar y que la respuesta los distinga.
 - **Persistencia en SQLite.** Es un archivo local sin servidor, suficiente para un técnico y una sesión que se retoma después.
 - **HITL sobre la propuesta de intervención, no sobre la respuesta.** La respuesta es informativa; lo que tiene consecuencias es intervenir el equipo. Por eso la pausa está antes de emitir la orden de trabajo, y la propuesta solo conserva verificaciones con respaldo en el manual o en el historial, nunca solo en la web.
+- **Interfaz web con FastAPI + React, sin Node para usarla.** El técnico de campo no usa una terminal. La API expone el mismo circuito que la CLI (las dos pausas se resuelven con un POST) y la página se compila una vez con Vite y queda versionada dentro del paquete: uvicorn la sirve y no hace falta instalar Node. Escucha solo en `127.0.0.1` y atiende una consulta a la vez (un solo LLM y una sola GPU).
 - **Búsqueda web opcional y apagada por defecto.** Rompe el "100 % local", así que se activa a propósito. Corre como servidor MCP para aislarla del agente, y el cliente vuelve a filtrar los dominios sin confiar en el servidor.
 
 ## Stack
 
-Python 3.12 · uv · Ollama (Qwen 3.5) · LangGraph · sentence-transformers (BGE-M3) · Qdrant · SQLite · MCP · PyMuPDF · OCRmyPDF/Tesseract · pytest
+Python 3.12 · uv · Ollama (Qwen 3.5) · LangGraph · FastAPI + uvicorn · React (Vite) · sentence-transformers (BGE-M3) · Qdrant · SQLite · MCP · PyMuPDF · OCRmyPDF/Tesseract · pytest
 
 ## Requisitos
 
@@ -170,7 +172,8 @@ Campos y taxonomía del catálogo: ver `convenciones` y `taxonomia` en [catalogo
 uv run python -m troubleshooting_agent.catalog list         # qué documentos entran según CORPUS
 uv run python -m troubleshooting_agent.ingest               # manuales → data/chunks/chunks.jsonl; historial → data/chunks/historial.jsonl
 uv run python -m troubleshooting_agent.retrieval.index      # embeddings BGE-M3 + índices Qdrant local (manuales + historial)
-uv run python -m troubleshooting_agent.agent "el PowerFlex 700 paró por F5 OverVoltage"   # una consulta
+uv run uvicorn troubleshooting_agent.api.app:app            # interfaz web → http://127.0.0.1:8000
+uv run python -m troubleshooting_agent.agent "el PowerFlex 700 paró por F5 OverVoltage"   # una consulta (CLI)
 uv run python -m troubleshooting_agent.agent --contexto     # modo interactivo, mostrando la evidencia
 uv run python -m troubleshooting_agent.agent --pendientes   # diagnósticos pausados (esperando datos o aprobación)
 uv run python -m troubleshooting_agent.agent --reanudar <thread_id>   # retomar uno (aunque sea en otra sesión)
@@ -181,6 +184,28 @@ uv run pytest                                               # tests (sin red, GP
 ```
 
 Para usar el LLM real: `USE_REAL_LLM=true` en `.env` y Ollama corriendo con el modelo de `LLM_MODEL`. Si Ollama no responde o falta el modelo, el agente avisa y responde en modo simulado (lista los fragmentos recuperados con su cita). La primera indexación descarga BGE-M3 (~2,3 GB) en la cache de Hugging Face.
+
+### Interfaz web
+
+```bash
+uv run uvicorn troubleshooting_agent.api.app:app     # → http://127.0.0.1:8000
+```
+
+Desde el navegador se hace el circuito completo: describir el síntoma, contestar si el agente pide un dato, ver el diagnóstico con sus citas, la fidelidad por afirmación, la evidencia y la traza de decisiones, y aprobar, modificar o rechazar la propuesta indicando el responsable. Si se aprueba, se muestra la orden de trabajo simulada. La columna izquierda lista los diagnósticos pendientes para retomarlos. Usa la misma configuración (`.env`) y el mismo estado que la CLI: un diagnóstico empezado en la web se puede retomar con `--reanudar` y viceversa.
+
+La API también se puede usar sola (documentación interactiva en http://127.0.0.1:8000/docs):
+
+| Método y ruta | Qué hace |
+|---|---|
+| `POST /api/diagnosticos` `{pregunta}` | Inicia un diagnóstico; corre hasta la primera pausa o hasta el final |
+| `POST /api/diagnosticos/{id}/datos` `{texto}` | Responde el pedido de datos |
+| `POST /api/diagnosticos/{id}/aprobacion` `{decision, comentario, responsable}` | `aprobar`, `modificar` o `rechazar` la propuesta |
+| `GET /api/diagnosticos[?todos=true]` | Diagnósticos pendientes (o todos) |
+| `GET /api/diagnosticos/{id}` | Estado completo de un diagnóstico |
+
+Responde 404 si el diagnóstico no existe, 409 si se contesta algo que no está esperando (por ejemplo, aprobar mientras espera un dato) y 422 si la decisión no es válida.
+
+La página ya está compilada en `src/troubleshooting_agent/api/static/`. Solo para modificarla hace falta Node ≥ 18: `cd frontend && npm install && npm run build` (o `npm run dev`, con la API corriendo en el puerto 8000).
 
 ### Guion de demo (circuito completo con aprobación humana)
 
@@ -250,8 +275,10 @@ src/troubleshooting_agent/
   retrieval/    embeddings, Qdrant, BM25, RRF, re-ranker opcional
   web/          búsqueda web restringida a una allowlist (servidor + cliente MCP), opcional
   agent/        grafo LangGraph, router, tools, identificación de equipo, citas,
-                fidelidad por afirmación, propuesta + orden de trabajo, estado (SQLite)
+                fidelidad por afirmación, propuesta + orden de trabajo, estado (SQLite), CLI
     skills/     skill de troubleshooting (procedimiento, seguridad, escalamiento)
+  api/          API web (FastAPI) + página compilada (static/)
+frontend/       código fuente de la página (React + Vite); solo hace falta para modificarla
 tests/
 data/eval/       preguntas de evaluación con doc + página esperados
 artifacts/      reportes de evaluación; estado/ y ordenes/ (locales, no versionados)
@@ -270,6 +297,7 @@ artifacts/      reportes de evaluación; estado/ y ordenes/ (locales, no version
 - [x] Fidelidad por afirmación (chequeo léxico + juez LLM opcional)
 - [x] Evaluación: 20 preguntas con doc + página esperados, revisadas contra los manuales
 - [x] Búsqueda web restringida a una allowlist, vía MCP (opcional, apagada por defecto)
+- [x] Interfaz web (FastAPI + React) con el circuito completo, además de la CLI
 - [ ] OCR de escaneados y corpus completo (opcional)
 
 ## Evaluación y resultados (corpus demo)

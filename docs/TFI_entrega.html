@@ -31,6 +31,7 @@
   .diagrama svg { max-width: 100%; height: auto; max-height: 150mm; }
   .salto { break-before: page; }
   .k { white-space: nowrap; }
+.captura { width: 100%; border: 1px solid #d0d7e1; border-radius: 6px; margin: 6px 0 2px; }
 </style>
 </head>
 <body>
@@ -77,7 +78,7 @@
 </defs><rect x="10" y="80" width="680" height="335" rx="10" fill="#f8fbfd" stroke="#2c7a9b" stroke-width="1.8"/>
 <text x="24" y="99" font-size="11.5" font-weight="700" fill="#2c7a9b" font-family="Noto Sans, DejaVu Sans, Arial">Agente · grafo LangGraph</text>
 <rect x="20" y="15" width="120" height="40" rx="20" fill="#f1f3f6" stroke="#5b6b7f" stroke-width="1.3" />
-<text x="80.0" y="39.0" text-anchor="middle" font-size="11" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">Técnico · CLI</text>
+<text x="80.0" y="39.0" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">Técnico · Web / CLI</text>
 <rect x="225" y="10" width="130" height="50" rx="6" fill="#e3eef8" stroke="#5b6b7f" stroke-width="1.3" />
 <text x="290.0" y="32.1" text-anchor="middle" font-size="11" font-weight="600" fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">Qdrant · manuales</text>
 <text x="290.0" y="45.8" text-anchor="middle" font-size="10"  fill="#1d2430" font-family="Noto Sans, DejaVu Sans, Arial">BGE-M3 + BM25 · RRF</text>
@@ -165,11 +166,12 @@
   <tr><th style="width:19%">Componente</th><th>Qué es y dónde interviene</th><th style="width:23%">Código</th></tr>
   <tr><td><b>LLM</b></td><td>qwen3.5:4b en Ollama, local. Interviene en tres puntos: el <b>router</b> decide la próxima acción (JSON validado contra un esquema), <b>responder</b> redacta el diagnóstico y <b>proponer_intervencion</b> arma la propuesta. Sin Ollama, el agente avisa y sigue con reglas (modo simulado).</td><td><code>agent/llm.py</code>, <code>agent/router.py</code></td></tr>
   <tr><td><b>Tools</b></td><td><code>buscar_manual</code>: manuales del fabricante, filtrados por clase y modelo y priorizando las secciones de fallas. <code>buscar_historial</code>: fallas ya resueltas, en una colección separada. <code>buscar_web</code> (opcional): vía MCP. Cada resultado se convierte en evidencia citable.</td><td><code>agent/tools.py</code></td></tr>
-  <tr><td><b>Decisión agéntica</b></td><td>En cada paso el router elige entre buscar en el manual, buscar en el historial, pedir un dato o responder. Guardas: sin acciones repetidas, como máximo 2 pedidos de datos y 4 pasos; si el LLM falla o devuelve algo inválido, decide un router de reglas. La CLI muestra la traza (acción, quién decidió y por qué).</td><td><code>agent/router.py</code></td></tr>
+  <tr><td><b>Decisión agéntica</b></td><td>En cada paso el router elige entre buscar en el manual, buscar en el historial, pedir un dato o responder. Guardas: sin acciones repetidas, como máximo 2 pedidos de datos y 4 pasos; si el LLM falla o devuelve algo inválido, decide un router de reglas. La web y la CLI muestran la traza (acción, quién decidió y por qué).</td><td><code>agent/router.py</code></td></tr>
   <tr><td><b>Skill</b></td><td>Procedimiento de troubleshooting, chequeos de seguridad (LOTO, bus DC cargado, presión) y criterios de escalamiento, en Markdown. Cada sección se inyecta donde corresponde: el procedimiento en el router; seguridad y escalamiento en la respuesta y en la propuesta.</td><td><code>agent/skills/troubleshooting.md</code></td></tr>
   <tr><td><b>Estado y memoria</b></td><td>Estado del diagnóstico (equipo, evidencia, acciones hechas, propuesta y sus versiones) en un checkpointer SQLite por <code>thread_id</code>. Un diagnóstico pausado se retoma en otra sesión (<code>--pendientes</code>, <code>--reanudar</code>).</td><td><code>agent/estado.py</code></td></tr>
   <tr><td><b>HITL</b></td><td>Nodo <code>aprobacion</code>: la propuesta queda pendiente (<code>interrupt()</code>) hasta que un responsable la aprueba, la modifica (se regenera con su indicación) o la rechaza. Solo si se aprueba se emite la orden de trabajo.</td><td><code>agent/graph.py</code>, <code>agent/propuesta.py</code></td></tr>
   <tr><td><b>Integraciones externas</b></td><td>Ollama (API HTTP local), Qdrant (base vectorial local), SQLite y búsqueda web mediante un <b>servidor MCP</b> propio contra la API de Brave Search, restringida a una allowlist de dominios.</td><td><code>web/</code></td></tr>
+  <tr><td><b>Interfaz</b></td><td>App web (FastAPI + React) para el técnico y el responsable: consulta, pedido de datos, diagnóstico con citas, traza, propuesta con aprobar / modificar / rechazar y orden de trabajo. También una CLI con el mismo circuito. Las dos usan el mismo grafo y el mismo SQLite.</td><td><code>api/</code>, <code>frontend/</code>, <code>agent/__main__.py</code></td></tr>
   <tr><td><b>Validación</b></td><td>Las citas se validan contra la evidencia recuperada; la fidelidad se chequea por afirmación; las verificaciones de la propuesta sin respaldo se descartan antes de mostrarla.</td><td><code>agent/citas.py</code>, <code>agent/fidelidad.py</code></td></tr>
 </table>
 
@@ -186,6 +188,7 @@
   <li><b>Historial como tool separada.</b> Un caso resuelto en otro pozo y la instrucción del fabricante no tienen el mismo peso. Separarlos permite que el agente decida cuál consultar y que la respuesta los distinga.</li>
   <li><b>Qué se persiste.</b> En SQLite, el estado completo de cada diagnóstico por <code>thread_id</code>: pregunta, equipo identificado, evidencia, acciones hechas, propuesta y sus versiones, y decisión del responsable. Las órdenes de trabajo aprobadas se guardan en <code>.md</code> y <code>.json</code>. Es un archivo local sin servidor, suficiente para el caso.</li>
   <li><b>Qué requiere HITL.</b> La <b>intervención sobre el equipo</b>: la orden de trabajo no se emite sin aprobación. La respuesta es informativa y no pasa por aprobación. La propuesta solo conserva verificaciones respaldadas por el manual o por el historial, nunca solo por una fuente web. Pedir un dato faltante también pausa el grafo, pero es comportamiento agéntico, no HITL.</li>
+  <li><b>Interfaz web con FastAPI + React, sin Node para usarla.</b> El técnico de campo no usa una terminal. La API expone el mismo circuito que la CLI (las dos pausas se resuelven con un POST). La página se compila una vez con Vite y queda versionada dentro del paquete: uvicorn la sirve sin instalar Node. Escucha solo en <code>127.0.0.1</code> y atiende una consulta a la vez (un solo LLM y una sola GPU).</li>
   <li><b>Búsqueda web opcional y apagada por defecto.</b> Rompe el "100 % local", así que se activa explícitamente. Corre como servidor MCP aislado del agente, y el cliente vuelve a filtrar los dominios sin confiar en el servidor.</li>
 </ul>
 
@@ -206,7 +209,7 @@ uv run python scripts/descargar_manuales_publicos.py
 uv run python -m troubleshooting_agent.catalog validate   # valida el catálogo
 uv run python -m troubleshooting_agent.ingest             # PDFs → chunks con metadatos
 uv run python -m troubleshooting_agent.retrieval.index    # embeddings BGE-M3 + Qdrant local
-uv run pytest                                             # 147 tests, sin red, GPU ni Ollama</code></pre>
+uv run pytest                                             # 150 tests, sin red, GPU ni Ollama</code></pre>
 <p class="nota">Los manuales propietarios y el historial real de la empresa no están en el repositorio. Con <code>CORPUS=demo</code> se usan solo los manuales públicos y un historial sintético de 24 casos. Verificado desde un clon limpio: la ingesta tarda ~3 s y la indexación ~2,5 min con GPU.</p>
 
 <h2>9. Configuración</h2>
@@ -231,14 +234,18 @@ uv run pytest                                             # 147 tests, sin red, 
 </table>
 
 <h2>10. Ejecución</h2>
-<p>La interfaz es una CLI conversacional. Para usar el LLM real: <code>USE_REAL_LLM=true</code> en <code>.env</code> y Ollama corriendo.</p>
-<pre><code>uv run python -m troubleshooting_agent.agent "&lt;descripción de la falla&gt;"   # una consulta
+<p>Hay dos interfaces sobre el mismo agente: una <b>app web</b> y una <b>CLI</b> conversacional. Para usar el LLM real: <code>USE_REAL_LLM=true</code> en <code>.env</code> y Ollama corriendo.</p>
+<pre><code>uv run uvicorn troubleshooting_agent.api.app:app                         # web → http://127.0.0.1:8000
+uv run python -m troubleshooting_agent.agent "&lt;descripción de la falla&gt;"   # una consulta
 uv run python -m troubleshooting_agent.agent                              # modo interactivo
 uv run python -m troubleshooting_agent.agent --pendientes                 # diagnósticos pausados
 uv run python -m troubleshooting_agent.agent --reanudar &lt;thread_id&gt;      # retomar uno</code></pre>
 
 <h2>11. Uso</h2>
-<p>Recorrido principal reproducible con el corpus de demo. Funciona también sin Ollama (<code>USE_REAL_LLM=false</code>): el router y la propuesta se arman con reglas.</p>
+<p><b>Desde la web</b> (<code>http://127.0.0.1:8000</code>): se describe el síntoma; si falta un dato, el agente lo pide en un campo destacado; después muestra el equipo identificado, el diagnóstico con las citas resaltadas, la fidelidad por afirmación, la evidencia recuperada y, a la derecha, la traza de decisiones (acción, quién la decidió y por qué). Debajo aparece la propuesta de intervención con los botones <b>Aprobar</b>, <b>Modificar</b> y <b>Rechazar</b> y el nombre del responsable; si se aprueba, se muestra la orden de trabajo. La columna izquierda lista los diagnósticos pendientes para retomarlos.</p>
+<img class="captura" src="img/interfaz_web.png" alt="Interfaz web: diagnóstico con citas y traza del agente">
+<p class="nota">Diagnóstico real con qwen3.5:4b: las tres decisiones las tomó el LLM (buscar en el manual, buscar en el historial, responder) y el diagnóstico queda esperando la aprobación del responsable.</p>
+<p><b>Desde la CLI</b>, el mismo recorrido, reproducible con el corpus de demo. Web y CLI funcionan también sin Ollama (<code>USE_REAL_LLM=false</code>): el router y la propuesta se arman con reglas.</p>
 <pre><code># 1. Consulta incompleta: el agente pide el modelo, busca y arma la propuesta
 uv run python -m troubleshooting_agent.agent "el variador del pozo para por sobretensión en el bus"
    · equipo: clase=variador_frecuencia, modelo=¿?, código=-
@@ -271,7 +278,7 @@ uv run python -m troubleshooting_agent.agent --reanudar e4d61892d6f0 --responsab
 <h2>12. Evaluación</h2>
 <h3>Qué se probó y con qué casos</h3>
 <ul>
-  <li><b>Tests automáticos</b> (<code>uv run pytest</code>, 147 tests, sin red, GPU ni Ollama): catálogo y taxonomía, ingesta, retrieval híbrido, las tools, el router y sus guardas, citas, fidelidad, el circuito de HITL con persistencia (pausar, reanudar, modificar, aprobar, rechazar), la orden de trabajo y la búsqueda web por MCP con un backend simulado (incluido el filtro de dominios).</li>
+  <li><b>Tests automáticos</b> (<code>uv run pytest</code>, 150 tests, sin red, GPU ni Ollama): catálogo y taxonomía, ingesta, retrieval híbrido, las tools, el router y sus guardas, citas, fidelidad, el circuito de HITL con persistencia (pausar, reanudar, modificar, aprobar, rechazar), la API web (circuito completo y errores 404/409/422), la orden de trabajo y la búsqueda web por MCP con un backend simulado (incluido el filtro de dominios).</li>
   <li><b>Set de evaluación</b> (<code>data/eval/preguntas.jsonl</code>): 20 preguntas de troubleshooting sobre los manuales públicos (PowerFlex 700 y 750, FLUXUS F532WD), cada una con el documento y la página esperados. Se revisaron una por una contra el texto de cada página.</li>
   <li><b>Recorrido de punta a punta</b> desde un clon limpio del repositorio, siguiendo el README, con y sin LLM.</li>
 </ul>

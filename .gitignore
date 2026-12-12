@@ -62,3 +62,7 @@ hf_cache/
 .kiro/
 .DS_Store
 Thumbs.db
+
+# ── Frontend (React/Vite) ──────────────────────
+# El build se versiona en src/troubleshooting_agent/api/static/ (no hace falta Node para usarlo)
+frontend/node_modules/
