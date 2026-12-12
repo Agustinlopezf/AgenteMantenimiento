@@ -32,6 +32,13 @@
   .salto { break-before: page; }
   .k { white-space: nowrap; }
 .captura { width: 100%; border: 1px solid #d0d7e1; border-radius: 6px; margin: 6px 0 2px; }
+.pasos { padding-left: 20px; }
+.pasos li { margin-bottom: 5px; }
+.pasos pre { margin: 4px 0 2px; }
+figure { margin: 8px 0; break-inside: avoid; }
+figcaption { font-size: 9pt; color: #5f6b7a; margin-top: 2px; }
+.capturas2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+figure.angosta { width: 52%; }
 </style>
 </head>
 <body>
@@ -193,24 +200,29 @@
 </ul>
 
 <h2>8. Instalación</h2>
-<p><b>Requisitos:</b> Linux (probado en Ubuntu 24.04), <a href="https://docs.astral.sh/uv/">uv</a>, <a href="https://ollama.com/">Ollama</a>. GPU NVIDIA recomendada (driver ≥ 560); la configuración por defecto entra en 8 GB de VRAM. Sin GPU funciona más lento (embeddings en CPU) o en modo simulado.</p>
+<p><b>Requisitos:</b> Linux (probado en Ubuntu 24.04), GPU NVIDIA recomendada (driver ≥ 560; la configuración por defecto entra en 8 GB de VRAM), unos 10 GB libres en disco e internet solo para la instalación. Sin GPU funciona más lento (embeddings en CPU) o en modo simulado (<code>USE_REAL_LLM=false</code>). El README tiene esta misma guía al principio.</p>
+<ol class="pasos">
+  <li><b>Instalar uv y Ollama</b> (si no están):
+<pre><code>curl -LsSf https://astral.sh/uv/install.sh | sh
+curl -fsSL https://ollama.com/install.sh | sh</code></pre></li>
+  <li><b>Clonar el repositorio e instalar las dependencias</b> (<code>pyproject.toml</code> + <code>uv.lock</code>):
 <pre><code>git clone https://github.com/Agustinlopezf/AgenteMantenimiento.git
 cd AgenteMantenimiento
-uv sync                         # dependencias (pyproject.toml + uv.lock)
-ollama pull qwen3.5:4b          # modelo local
-cp .env.example .env
-
-# Corpus de demo: los 6 manuales públicos (Rockwell PowerFlex y FLEXIM FLUXUS)
-uv run python scripts/descargar_manuales_publicos.py
-#   Si el sitio rechaza la descarga automática (Rockwell responde HTTP 403), el script
-#   lista los links: bajarlos con el navegador a data/raw/ y volver a correrlo
-#   (los renombra y verifica el sha256).
-
-uv run python -m troubleshooting_agent.catalog validate   # valida el catálogo
-uv run python -m troubleshooting_agent.ingest             # PDFs → chunks con metadatos
-uv run python -m troubleshooting_agent.retrieval.index    # embeddings BGE-M3 + Qdrant local
-uv run pytest                                             # 151 tests, sin red, GPU ni Ollama</code></pre>
-<p class="nota">Los manuales propietarios y el historial real de la empresa no están en el repositorio. Con <code>CORPUS=demo</code> se usan solo los manuales públicos y un historial sintético de 24 casos. Verificado desde un clon limpio: la ingesta tarda ~3 s y la indexación ~2,5 min con GPU.</p>
+uv sync</code></pre></li>
+  <li><b>Bajar el modelo de lenguaje</b> (~3,3 GB): <code>ollama pull qwen3.5:4b</code></li>
+  <li><b>Crear la configuración:</b> <code>cp .env.example .env</code>. Ya viene lista para usar el LLM local (<code>USE_REAL_LLM=true</code>).</li>
+  <li><b>Bajar los manuales públicos</b> (Rockwell PowerFlex y FLEXIM FLUXUS): <code>uv run python scripts/descargar_manuales_publicos.py</code>. El de FLEXIM se descarga solo. Rockwell bloquea las descargas automáticas (HTTP 403): abrir estos 5 links con el navegador, guardar los PDF en <code>data/raw/</code> sin cambiarles el nombre y volver a correr el script, que los renombra y verifica el sha256.
+<pre><code>https://literature.rockwellautomation.com/idc/groups/literature/documents/um/20b-um001_-en-p.pdf
+https://literature.rockwellautomation.com/idc/groups/literature/documents/um/20b-um002_-es-p.pdf
+https://literature.rockwellautomation.com/idc/groups/literature/documents/rm/pflex-rm001_-en-e.pdf
+https://literature.rockwellautomation.com/idc/groups/literature/documents/rm/750-rm002_-en-p.pdf
+https://literature.rockwellautomation.com/idc/groups/literature/documents/pm/750-pm001_-en-p.pdf</code></pre></li>
+  <li><b>Procesar los manuales y armar el índice</b> (~3 min; la primera vez descarga el modelo de embeddings BGE-M3, ~2,3 GB):
+<pre><code>uv run python -m troubleshooting_agent.ingest            # PDFs → chunks con metadatos
+uv run python -m troubleshooting_agent.retrieval.index   # embeddings BGE-M3 + Qdrant local</code></pre></li>
+  <li><b>Opcional, tests:</b> <code>uv run pytest</code> (151 tests, sin red, GPU ni Ollama).</li>
+</ol>
+<p class="nota">Los manuales propietarios y el historial real de la empresa no están en el repositorio. Con <code>CORPUS=demo</code> se usan solo los manuales públicos y un historial sintético de 24 casos. Verificado desde un clon limpio.</p>
 
 <h2>9. Configuración</h2>
 <p>Variables en <code>.env</code> (plantilla versionada: <code>.env.example</code>, sin credenciales reales):</p>
@@ -234,19 +246,33 @@ uv run pytest                                             # 151 tests, sin red, 
 </table>
 
 <h2>10. Ejecución</h2>
-<p>Hay dos interfaces sobre el mismo agente: una <b>app web</b> y una <b>CLI</b> conversacional. Para usar el LLM real: <code>USE_REAL_LLM=true</code> en <code>.env</code> y Ollama corriendo.</p>
-<pre><code>uv run uvicorn troubleshooting_agent.api.app:app                         # web → http://127.0.0.1:8000
-uv run python -m troubleshooting_agent.agent "&lt;descripción de la falla&gt;"   # una consulta
-uv run python -m troubleshooting_agent.agent                              # modo interactivo
-uv run python -m troubleshooting_agent.agent --pendientes                 # diagnósticos pausados
-uv run python -m troubleshooting_agent.agent --reanudar &lt;thread_id&gt;      # retomar uno</code></pre>
+<p>La interfaz principal es la <b>app web</b>. Se levanta con un comando y se abre <b>http://127.0.0.1:8000</b> en el navegador:</p>
+<pre><code>uv run uvicorn troubleshooting_agent.api.app:app</code></pre>
+<p>También hay una <b>CLI</b> conversacional con el mismo circuito y el mismo estado (un diagnóstico empezado en la web se puede retomar desde la CLI y viceversa):</p>
+<pre><code>uv run python -m troubleshooting_agent.agent "&lt;falla&gt;"           # una consulta
+uv run python -m troubleshooting_agent.agent                   # modo interactivo
+uv run python -m troubleshooting_agent.agent --pendientes      # diagnósticos pausados
+uv run python -m troubleshooting_agent.agent --reanudar &lt;id&gt;   # retomar uno</code></pre>
+<p class="nota">Correr una sola instancia a la vez (web, CLI o evaluación): el índice local de Qdrant no admite dos procesos abiertos. <code>--pendientes</code> sí se puede usar con la web abierta. Si Ollama no responde, el agente lo avisa y sigue en modo simulado.</p>
 
 <h2>11. Uso</h2>
-<p><b>Desde la web</b> (<code>http://127.0.0.1:8000</code>): se describe el síntoma; si falta un dato, el agente lo pide en un campo destacado; después muestra el equipo identificado, el diagnóstico con las citas resaltadas, la fidelidad por afirmación, la evidencia recuperada y, a la derecha, la traza de decisiones (acción, quién la decidió y por qué). Para quien no conoce los equipos hay ejemplos para hacer clic: consultas iniciales, los modelos con manual disponible cuando el agente pide el modelo (salen del catálogo) y textos de ejemplo para el responsable. Debajo aparece la propuesta de intervención con los botones <b>Aprobar</b>, <b>Modificar</b> y <b>Rechazar</b> y el nombre del responsable; si se aprueba, se muestra la orden de trabajo. La columna izquierda lista los diagnósticos pendientes para retomarlos.</p>
-<img class="captura" src="img/interfaz_web.png" alt="Interfaz web: diagnóstico con citas y traza del agente">
-<p class="nota">Diagnóstico real con qwen3.5:4b: las tres decisiones las tomó el LLM (buscar en el manual, buscar en el historial, responder) y el diagnóstico queda esperando la aprobación del responsable.</p>
-<p><b>Desde la CLI</b>, el mismo recorrido, reproducible con el corpus de demo. Web y CLI funcionan también sin Ollama (<code>USE_REAL_LLM=false</code>): el router y la propuesta se arman con reglas.</p>
-<pre><code># 1. Consulta incompleta: el agente pide el modelo, busca y arma la propuesta
+<p><b>Recorrido guiado desde la web.</b> Todo se hace con clics: la página ofrece ejemplos en cada etapa, así no hace falta conocer los equipos. Cada paso del agente tarda entre 20 y 60 s con el LLM local.</p>
+<ol class="pasos">
+  <li><b>Consulta.</b> Clic en el primer ejemplo, <i>"el variador del pozo para por falla F5, sobretensión en el bus"</i>, y en <b>Diagnosticar</b>. Cada ejemplo indica qué muestra (por ejemplo, "falta el modelo: el agente lo pide").</li>
+  <li><b>Pedido de datos.</b> Hay manuales de varios variadores, así que el agente decide pedir el modelo. Las opciones para hacer clic salen del catálogo: los modelos de esa clase que tienen manual. Clic en <b>PowerFlex 755</b> y en <b>Responder</b>.</li>
+  <li><b>Diagnóstico.</b> El equipo identificado, la respuesta con las citas resaltadas (manual en azul, historial en violeta), las fuentes, la fidelidad por afirmación, la evidencia recuperada y, a la derecha, la traza: qué decidió el agente en cada paso, quién lo decidió (LLM, reglas o guarda) y por qué.</li>
+  <li><b>Aprobación (HITL).</b> La propuesta de intervención (seguridad previa, verificaciones con cita, intervención) queda pendiente. Clic en el ejemplo de responsable y en <b>Modificar</b>; elegir uno de los cambios sugeridos y <b>Pedir nueva versión</b>: el agente rehace la propuesta con esa indicación.</li>
+  <li><b>Orden de trabajo.</b> <b>Aprobar y emitir OT</b>: se muestra la orden de trabajo simulada, que también queda en <code>artifacts/ordenes/</code> (<code>.md</code> y <code>.json</code>).</li>
+  <li><b>Persistencia (opcional).</b> Dejar un diagnóstico sin aprobar, cerrar el servidor (Ctrl+C), volver a levantarlo y retomarlo desde la columna <i>Pendientes</i>.</li>
+</ol>
+<div class="capturas2">
+  <figure><img class="captura" src="img/web_inicio.png" alt="Pantalla inicial con ejemplos"><figcaption>1. Pantalla inicial con ejemplos para hacer clic.</figcaption></figure>
+  <figure><img class="captura" src="img/web_pedido_datos.png" alt="El agente pide el modelo"><figcaption>2. El agente pide el modelo; las opciones salen del catálogo.</figcaption></figure>
+</div>
+<figure><img class="captura" src="img/interfaz_web.png" alt="Diagnóstico con citas y traza del agente"><figcaption>3. Diagnóstico real con qwen3.5:4b, con citas y la traza de decisiones a la derecha.</figcaption></figure>
+<figure class="angosta"><img class="captura" src="img/web_aprobacion.png" alt="Propuesta y decisión del responsable"><figcaption>4. Propuesta de intervención y decisión del responsable, con textos de ejemplo.</figcaption></figure>
+<p><b>Desde la CLI</b>, el mismo recorrido. Web y CLI funcionan también sin Ollama (<code>USE_REAL_LLM=false</code>): el router y la propuesta se arman con reglas.</p>
+<pre style="break-inside: auto"><code># 1. Consulta incompleta: el agente pide el modelo, busca y arma la propuesta
 uv run python -m troubleshooting_agent.agent "el variador del pozo para por sobretensión en el bus"
    · equipo: clase=variador_frecuencia, modelo=¿?, código=-
    1. decide pedir_datos [LLM]: Falta el modelo exacto del variador ...
@@ -307,7 +333,7 @@ uv run python -m troubleshooting_agent.agent --reanudar e4d61892d6f0 --responsab
 </table>
 <p class="nota">Corrida 1: base. Corrida 2: lista explícita de citas permitidas en el prompt. Corrida 3: fusión de consultas y corrección de citas corridas. Corrida 4: mismo código, con el set de evaluación revisado.</p>
 <p><b>Modelo grande (qwen3.5:9b, dos corridas):</b> cita la página esperada en el 85 % de las respuestas y casi no inventa citas (0–1 respuestas con cita inválida, contra 3–8 del 4B). La tasa de afirmaciones respaldadas queda en un rango similar (76–77 %). Tarda ~63 s por consulta y ocupa 6,7 GB de VRAM. El 4B sigue siendo el default porque corre en hardware más modesto.</p>
-<p><b>Trazabilidad:</b> en cada consulta la CLI muestra la acción decidida en cada paso, quién la decidió (LLM, reglas o guarda) y por qué, junto con la consulta usada, la cantidad de resultados, los filtros aplicados, los tiempos por etapa (router, retrieval, LLM, propuesta) y el chequeo de fidelidad por afirmación. Los reportes completos, pregunta por pregunta, están en <code>artifacts/eval_*.json</code>.</p>
+<p><b>Trazabilidad:</b> en cada consulta la web (columna "Traza del agente") y la CLI muestran la acción decidida en cada paso, quién la decidió (LLM, reglas o guarda) y por qué, junto con la consulta usada, la cantidad de resultados, los filtros aplicados, los tiempos por etapa (router, retrieval, LLM, propuesta) y el chequeo de fidelidad por afirmación. Los reportes completos, pregunta por pregunta, están en <code>artifacts/eval_*.json</code>.</p>
 
 <h2>13. Limitaciones</h2>
 <ul>
