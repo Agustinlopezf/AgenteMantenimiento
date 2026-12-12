@@ -230,3 +230,15 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; fon
 .ocupado small { font-weight: 400; opacity: 0.85; }
 .spinner { width: 42px; height: 42px; border: 4px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; border-radius: 50%; animation: giro 0.9s linear infinite; }
 @keyframes giro { to { transform: rotate(360deg); } }
+.aprobacion .ejemplos { margin-top: -4px; }
+.destacada .ejemplos { margin-top: 12px; }
+.ejemplos-iniciales { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+.ejemplos-iniciales > span { grid-column: 1 / -1; color: var(--tenue); font-size: 0.85rem; }
+.ejemplo {
+  font: inherit; text-align: left; cursor: pointer; padding: 10px 12px; border-radius: 8px;
+  border: 1px solid var(--borde); background: #fff; display: flex; flex-direction: column; gap: 2px;
+}
+.ejemplo:hover { border-color: var(--primario); background: var(--cita); }
+.ejemplo span { color: var(--primario-osc); font-size: 0.9rem; }
+.ejemplo small { color: var(--tenue); font-size: 0.78rem; }
+@media (max-width: 760px) { .ejemplos-iniciales { grid-template-columns: 1fr; } }

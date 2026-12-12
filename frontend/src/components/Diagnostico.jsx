@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api.js";
 import TextoConCitas, { Cita, Markdown } from "./Citas.jsx";
-import { FormAprobacion, Propuesta } from "./Propuesta.jsx";
+import { Ejemplos, FormAprobacion, Propuesta } from "./Propuesta.jsx";
 import Traza from "./Traza.jsx";
 
 const ESTADO = {
@@ -46,6 +46,7 @@ function Equipo({ e }) {
 
 function PedidoDatos({ d, ocupado, ejecutar }) {
   const [texto, setTexto] = useState("");
+  const sugerencias = d.pausa.sugerencias || [];
   const enviar = async (ev) => {
     ev.preventDefault();
     if (await ejecutar("El agente sigue con el diagnóstico…", () => api.datos(d.thread_id, texto))) setTexto("");
@@ -54,9 +55,11 @@ function PedidoDatos({ d, ocupado, ejecutar }) {
     <section className="tarjeta destacada">
       <h3>❓ {d.pausa.pregunta}</h3>
       <form className="fila" onSubmit={enviar}>
-        <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej.: PowerFlex 755, código F5" autoFocus />
+        <input value={texto} onChange={(e) => setTexto(e.target.value)}
+               placeholder={sugerencias[0] ? `Ej.: ${sugerencias[sugerencias.length - 1]}` : "Escribí el dato que pide el agente"} autoFocus />
         <button className="boton boton-primario" disabled={ocupado || !texto.trim()}>Responder</button>
       </form>
+      {sugerencias.length > 0 && <Ejemplos items={sugerencias} onElegir={setTexto} titulo="Opciones con manual disponible:" />}
     </section>
   );
 }

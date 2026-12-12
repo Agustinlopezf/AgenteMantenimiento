@@ -209,14 +209,14 @@ uv run python scripts/descargar_manuales_publicos.py
 uv run python -m troubleshooting_agent.catalog validate   # valida el catálogo
 uv run python -m troubleshooting_agent.ingest             # PDFs → chunks con metadatos
 uv run python -m troubleshooting_agent.retrieval.index    # embeddings BGE-M3 + Qdrant local
-uv run pytest                                             # 150 tests, sin red, GPU ni Ollama</code></pre>
+uv run pytest                                             # 151 tests, sin red, GPU ni Ollama</code></pre>
 <p class="nota">Los manuales propietarios y el historial real de la empresa no están en el repositorio. Con <code>CORPUS=demo</code> se usan solo los manuales públicos y un historial sintético de 24 casos. Verificado desde un clon limpio: la ingesta tarda ~3 s y la indexación ~2,5 min con GPU.</p>
 
 <h2>9. Configuración</h2>
 <p>Variables en <code>.env</code> (plantilla versionada: <code>.env.example</code>, sin credenciales reales):</p>
 <table>
   <tr><th style="width:24%">Variable</th><th style="width:18%">Default</th><th>Descripción</th></tr>
-  <tr><td><code>USE_REAL_LLM</code></td><td><code>false</code></td><td><code>true</code> = usa Ollama; <code>false</code> = modo simulado (router y propuesta por reglas).</td></tr>
+  <tr><td><code>USE_REAL_LLM</code></td><td><code>false</code> (<code>.env.example</code>: <code>true</code>)</td><td><code>true</code> = usa Ollama; <code>false</code> = modo simulado (router y propuesta por reglas).</td></tr>
   <tr><td><code>LLM_MODEL</code></td><td><code>qwen3.5:4b</code></td><td>Modelo de Ollama. Opcional: <code>qwen3.5:9b</code> (con 8 GB de VRAM, usar <code>EMBEDDING_DEVICE=cpu</code>).</td></tr>
   <tr><td><code>OLLAMA_BASE_URL</code></td><td><code>http://localhost:11434</code></td><td>URL de Ollama.</td></tr>
   <tr><td><code>EMBEDDING_MODEL</code></td><td><code>BAAI/bge-m3</code></td><td>Mismo modelo para indexar y consultar.</td></tr>
@@ -242,7 +242,7 @@ uv run python -m troubleshooting_agent.agent --pendientes                 # diag
 uv run python -m troubleshooting_agent.agent --reanudar &lt;thread_id&gt;      # retomar uno</code></pre>
 
 <h2>11. Uso</h2>
-<p><b>Desde la web</b> (<code>http://127.0.0.1:8000</code>): se describe el síntoma; si falta un dato, el agente lo pide en un campo destacado; después muestra el equipo identificado, el diagnóstico con las citas resaltadas, la fidelidad por afirmación, la evidencia recuperada y, a la derecha, la traza de decisiones (acción, quién la decidió y por qué). Debajo aparece la propuesta de intervención con los botones <b>Aprobar</b>, <b>Modificar</b> y <b>Rechazar</b> y el nombre del responsable; si se aprueba, se muestra la orden de trabajo. La columna izquierda lista los diagnósticos pendientes para retomarlos.</p>
+<p><b>Desde la web</b> (<code>http://127.0.0.1:8000</code>): se describe el síntoma; si falta un dato, el agente lo pide en un campo destacado; después muestra el equipo identificado, el diagnóstico con las citas resaltadas, la fidelidad por afirmación, la evidencia recuperada y, a la derecha, la traza de decisiones (acción, quién la decidió y por qué). Para quien no conoce los equipos hay ejemplos para hacer clic: consultas iniciales, los modelos con manual disponible cuando el agente pide el modelo (salen del catálogo) y textos de ejemplo para el responsable. Debajo aparece la propuesta de intervención con los botones <b>Aprobar</b>, <b>Modificar</b> y <b>Rechazar</b> y el nombre del responsable; si se aprueba, se muestra la orden de trabajo. La columna izquierda lista los diagnósticos pendientes para retomarlos.</p>
 <img class="captura" src="img/interfaz_web.png" alt="Interfaz web: diagnóstico con citas y traza del agente">
 <p class="nota">Diagnóstico real con qwen3.5:4b: las tres decisiones las tomó el LLM (buscar en el manual, buscar en el historial, responder) y el diagnóstico queda esperando la aprobación del responsable.</p>
 <p><b>Desde la CLI</b>, el mismo recorrido, reproducible con el corpus de demo. Web y CLI funcionan también sin Ollama (<code>USE_REAL_LLM=false</code>): el router y la propuesta se arman con reglas.</p>
@@ -278,7 +278,7 @@ uv run python -m troubleshooting_agent.agent --reanudar e4d61892d6f0 --responsab
 <h2>12. Evaluación</h2>
 <h3>Qué se probó y con qué casos</h3>
 <ul>
-  <li><b>Tests automáticos</b> (<code>uv run pytest</code>, 150 tests, sin red, GPU ni Ollama): catálogo y taxonomía, ingesta, retrieval híbrido, las tools, el router y sus guardas, citas, fidelidad, el circuito de HITL con persistencia (pausar, reanudar, modificar, aprobar, rechazar), la API web (circuito completo y errores 404/409/422), la orden de trabajo y la búsqueda web por MCP con un backend simulado (incluido el filtro de dominios).</li>
+  <li><b>Tests automáticos</b> (<code>uv run pytest</code>, 151 tests, sin red, GPU ni Ollama): catálogo y taxonomía, ingesta, retrieval híbrido, las tools, el router y sus guardas, citas, fidelidad, el circuito de HITL con persistencia (pausar, reanudar, modificar, aprobar, rechazar), la API web (circuito completo y errores 404/409/422), la orden de trabajo y la búsqueda web por MCP con un backend simulado (incluido el filtro de dominios).</li>
   <li><b>Set de evaluación</b> (<code>data/eval/preguntas.jsonl</code>): 20 preguntas de troubleshooting sobre los manuales públicos (PowerFlex 700 y 750, FLUXUS F532WD), cada una con el documento y la página esperados. Se revisaron una por una contra el texto de cada página.</li>
   <li><b>Recorrido de punta a punta</b> desde un clon limpio del repositorio, siguiendo el README, con y sin LLM.</li>
 </ul>

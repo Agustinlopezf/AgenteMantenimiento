@@ -66,7 +66,7 @@ def _orden(valores: dict[str, Any]) -> dict[str, Any] | None:
     return {**orden, "texto": md.read_text(encoding="utf-8") if md.is_file() else ""}
 
 
-def vista(thread_id: str, valores: dict[str, Any]) -> dict[str, Any]:
+def vista(thread_id: str, valores: dict[str, Any], identificador: Any = None) -> dict[str, Any]:
     """Estado del diagnóstico en JSON para la página (sin objetos internos)."""
     pausa = pendiente(valores)
     if pausa is None:
@@ -74,6 +74,8 @@ def vista(thread_id: str, valores: dict[str, Any]) -> dict[str, Any]:
     else:
         estado = "esperando_datos" if pausa["tipo"] == "pedir_datos" else "esperando_aprobacion"
         pausa = {k: v for k, v in pausa.items() if k != "texto"}
+        if pausa["tipo"] == "pedir_datos":  # respuestas posibles para hacer clic, sacadas del catálogo
+            pausa["sugerencias"] = identificador.sugerencias(valores.get("equipo") or {}) if identificador else []
     fid = valores.get("fidelidad")
     return {
         "thread_id": thread_id,
@@ -96,24 +98,32 @@ def vista(thread_id: str, valores: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def crear_app(grafo: Any = None, avisos: list[str] | None = None, info: dict[str, Any] | None = None) -> FastAPI:
+def crear_app(grafo: Any = None, avisos: list[str] | None = None, info: dict[str, Any] | None = None,
+              identificador: Any = None) -> FastAPI:
     """Sin `grafo`, lo arma al arrancar desde la configuración (.env), igual que la CLI."""
-    ctx: dict[str, Any] = {"grafo": grafo, "avisos": list(avisos or []), "info": dict(info or {})}
+    ctx: dict[str, Any] = {"grafo": grafo, "avisos": list(avisos or []), "info": dict(info or {}),
+                           "identificador": identificador}
     lock = threading.Lock()  # una consulta a la vez: un solo LLM/GPU y un solo SQLite
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         if ctx["grafo"] is None:
+            from troubleshooting_agent.agent.equipo import IdentificadorEquipo
             from troubleshooting_agent.agent.graph import crear_agente
+            from troubleshooting_agent.catalog import load_catalog
             from troubleshooting_agent.config import load_settings
 
             settings = load_settings()
             ctx["grafo"], ctx["avisos"] = crear_agente(settings)
+            ctx["identificador"] = IdentificadorEquipo.desde_catalogo(load_catalog(settings.catalog_path), settings.corpus)
             ctx["info"] = {"modelo": settings.llm_model if settings.use_real_llm else "simulado",
                            "corpus": settings.corpus, "busqueda_web": settings.web_search}
         yield
 
     app = FastAPI(title="Agente de troubleshooting de mantenimiento", lifespan=lifespan)
+
+    def _vista(thread_id: str, valores: dict[str, Any]) -> dict[str, Any]:
+        return vista(thread_id, valores, ctx["identificador"])
 
     def _valores(thread_id: str) -> dict[str, Any]:
         valores = estado_actual(ctx["grafo"], thread_id)
@@ -141,18 +151,18 @@ def crear_app(grafo: Any = None, avisos: list[str] | None = None, info: dict[str
     def crear(consulta: NuevaConsulta) -> dict[str, Any]:
         thread_id = nuevo_thread_id()
         with lock:
-            return vista(thread_id, iniciar(ctx["grafo"], consulta.pregunta.strip(), thread_id))
+            return _vista(thread_id, iniciar(ctx["grafo"], consulta.pregunta.strip(), thread_id))
 
     @app.get("/api/diagnosticos/{thread_id}")
     def ver(thread_id: str) -> dict[str, Any]:
         with lock:
-            return vista(thread_id, _valores(thread_id))
+            return _vista(thread_id, _valores(thread_id))
 
     @app.post("/api/diagnosticos/{thread_id}/datos")
     def datos(thread_id: str, d: Datos) -> dict[str, Any]:
         with lock:
             _esperando(thread_id, "pedir_datos")
-            return vista(thread_id, reanudar(ctx["grafo"], d.texto.strip(), thread_id))
+            return _vista(thread_id, reanudar(ctx["grafo"], d.texto.strip(), thread_id))
 
     @app.post("/api/diagnosticos/{thread_id}/aprobacion")
     def aprobar(thread_id: str, a: Aprobacion) -> dict[str, Any]:
@@ -162,7 +172,7 @@ def crear_app(grafo: Any = None, avisos: list[str] | None = None, info: dict[str
                 raise HTTPException(422, "Ya no se puede modificar la propuesta: aprobar o rechazar")
             if a.decision == "modificar" and not a.comentario.strip():
                 raise HTTPException(422, "Para modificar hay que indicar qué cambiar")
-            return vista(thread_id, reanudar(ctx["grafo"], a.model_dump(), thread_id))
+            return _vista(thread_id, reanudar(ctx["grafo"], a.model_dump(), thread_id))
 
     if (STATIC_DIR / "index.html").is_file():
         app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")

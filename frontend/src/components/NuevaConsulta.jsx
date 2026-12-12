@@ -1,10 +1,11 @@
 import { useState } from "react";
 
+// Consultas de ejemplo sobre los equipos del corpus de demo (un clic las copia al campo).
 const EJEMPLOS = [
-  "el variador del pozo para por sobretensión en el bus",
-  "el PowerFlex 700 paró por F5 OverVoltage",
-  "el PowerFlex 755 marca F12 HW OverCurrent al arrancar",
-  "el caudalímetro FLUXUS no tiene señal",
+  { texto: "el variador del pozo para por falla F5, sobretensión en el bus", nota: "falta el modelo: el agente lo pide" },
+  { texto: "el PowerFlex 755 marca F12 HW OverCurrent al arrancar", nota: "consulta completa" },
+  { texto: "el PowerFlex 700 paró por F5 OverVoltage", nota: "consulta completa" },
+  { texto: "el caudalímetro FLUXUS no tiene señal", nota: "otro tipo de equipo" },
 ];
 
 export default function NuevaConsulta({ ocupado, onEnviar }) {
@@ -25,7 +26,7 @@ export default function NuevaConsulta({ ocupado, onEnviar }) {
           rows={4}
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
-          placeholder="Ej.: el variador del pozo para por sobretensión en el bus"
+          placeholder="Describí la falla o elegí uno de los ejemplos de abajo"
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) enviar(e); }}
           autoFocus
         />
@@ -34,10 +35,13 @@ export default function NuevaConsulta({ ocupado, onEnviar }) {
           <button className="boton boton-primario" disabled={ocupado || !texto.trim()}>Diagnosticar</button>
         </div>
       </form>
-      <div className="ejemplos">
-        <span>Ejemplos:</span>
+      <div className="ejemplos-iniciales">
+        <span>Ejemplos (clic para usarlos):</span>
         {EJEMPLOS.map((e) => (
-          <button key={e} className="chip chip-boton" onClick={() => setTexto(e)}>{e}</button>
+          <button key={e.texto} className="ejemplo" onClick={() => setTexto(e.texto)}>
+            <span>{e.texto}</span>
+            <small>{e.nota}</small>
+          </button>
         ))}
       </div>
     </section>

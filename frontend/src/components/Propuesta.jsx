@@ -49,6 +49,32 @@ export function Propuesta({ p }) {
 
 const RESPONSABLE = "responsable";
 
+// Textos de ejemplo para quien prueba sin conocer el dominio: un clic los copia al campo.
+const EJEMPLOS = {
+  responsable: ["J. Pérez (supervisor de mantenimiento)"],
+  aprobar: ["Coordinar la parada del equipo con producción", "Registrar los valores medidos en la orden"],
+  modificar: [
+    "Agregar como primer paso medir la tensión de alimentación",
+    "Priorizar las verificaciones que no requieren detener el equipo",
+    "Agregar registrar los parámetros actuales antes de cambiarlos",
+  ],
+  rechazar: [
+    "El equipo ya fue revisado por el fabricante esta semana",
+    "Faltan datos de campo: repetir el diagnóstico con el código de falla",
+  ],
+};
+
+export function Ejemplos({ items, onElegir, titulo = "Ejemplos:" }) {
+  return (
+    <div className="ejemplos">
+      <span>{titulo}</span>
+      {items.map((e) => (
+        <button key={e} type="button" className="chip chip-boton" onClick={() => onElegir(e)}>{e}</button>
+      ))}
+    </div>
+  );
+}
+
 export function FormAprobacion({ pausa, ocupado, onDecidir }) {
   const [responsable, setResponsable] = useState(() => localStorage.getItem(RESPONSABLE) || "");
   const [comentario, setComentario] = useState("");
@@ -71,10 +97,12 @@ export function FormAprobacion({ pausa, ocupado, onDecidir }) {
         Responsable que decide
         <input value={responsable} onChange={(e) => setResponsable(e.target.value)} placeholder="Nombre y apellido" />
       </label>
+      {!responsable.trim() && <Ejemplos items={EJEMPLOS.responsable} onElegir={setResponsable} />}
       <label>
         {modo === "modificar" ? "¿Qué hay que cambiar?" : modo === "rechazar" ? "Motivo del rechazo" : "Comentario (opcional)"}
         <textarea rows={2} value={comentario} onChange={(e) => setComentario(e.target.value)} />
       </label>
+      <Ejemplos items={EJEMPLOS[modo || "aprobar"]} onElegir={setComentario} />
       <div className="acciones">
         {modo ? (
           <>

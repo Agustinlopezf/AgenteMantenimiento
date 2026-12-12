@@ -21,7 +21,8 @@ def cliente(tmp_path):
             identificador=IdentificadorEquipo(TAXONOMIA, DOCS),
             checkpointer=abrir_checkpointer(tmp_path / "estado.sqlite"), dir_ordenes=tmp_path / "ordenes",
         )
-        return TestClient(crear_app(grafo, avisos=["modo de prueba"], info={"modelo": "guion"}))
+        return TestClient(crear_app(grafo, avisos=["modo de prueba"], info={"modelo": "guion"},
+                                    identificador=IdentificadorEquipo(TAXONOMIA, DOCS)))
     return armar
 
 
@@ -31,6 +32,7 @@ def test_circuito_completo_pide_datos_aprueba_y_emite_orden(cliente):
 
     r = c.post("/api/diagnosticos", json={"pregunta": "el variador paró por F5 OverVoltage"}).json()
     assert r["estado"] == "esperando_datos" and r["pausa"]["pregunta"]
+    assert r["pausa"]["sugerencias"] == ["Drive 100", "Drive 200"]  # modelos de la clase, para hacer clic
     tid = r["thread_id"]
     assert [d["thread_id"] for d in c.get("/api/diagnosticos").json()] == [tid]
 

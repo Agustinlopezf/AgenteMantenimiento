@@ -55,6 +55,14 @@ def test_identificar_faltantes(ide):
     assert compresor.clase_equipo == "compresor_reciprocante" and not compresor.en_corpus
 
 
+def test_sugerencias_para_pedido_de_datos(ide):
+    sin_modelo = ide.identificar("el variador para por sobretensión").como_dict()
+    assert ide.sugerencias(sin_modelo) == ["PowerFlex 70", "PowerFlex 700", "PowerFlex 753", "PowerFlex 755"]
+    sin_equipo = ide.sugerencias(ide.identificar("no anda").como_dict())
+    assert "variador de frecuencia PowerFlex 755" in sin_equipo and "caudalímetro FLUXUS F532WD" in sin_equipo
+    assert ide.sugerencias(ide.identificar("el PF 753 tira falla 4").como_dict()) == []
+
+
 def test_historial_no_contamina_modelos(ide):
     # el doc del historial lista FLUXUS con clase variador: no debe usarse para mapear modelos
     assert ide.identificar("FLUXUS F532WD").clase_equipo == "caudalimetro"

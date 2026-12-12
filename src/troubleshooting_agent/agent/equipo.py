@@ -38,6 +38,11 @@ def _alias_modelo(modelo: str) -> list[str]:
     return alias
 
 
+def _orden_natural(modelos) -> list[str]:
+    """"PowerFlex 70" < "PowerFlex 700" < "PowerFlex 753" (los números como números)."""
+    return sorted(modelos, key=lambda m: [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", m)])
+
+
 @dataclass
 class Equipo:
     clase_equipo: str | None = None
@@ -66,6 +71,11 @@ class Equipo:
 class IdentificadorEquipo:
     def __init__(self, taxonomia: dict[str, Any], documentos: list[Doc]):
         self._sinonimos: list[tuple[re.Pattern[str], str]] = []
+        # nombre corto para mostrar: "Variador de frecuencia (VDF / ...)" → "variador de frecuencia"
+        self._nombres = {
+            clase: re.split(r"\s*[(/]", info.get("nombre") or clase.replace("_", " "))[0].strip().lower()
+            for clase, info in (taxonomia.get("clase_equipo") or {}).items()
+        }
         for clase, info in (taxonomia.get("clase_equipo") or {}).items():
             for frase in [clase.replace("_", " "), *(info.get("sinonimos") or [])]:
                 self._sinonimos.append((_patron(frase), clase))
@@ -101,6 +111,21 @@ class IdentificadorEquipo:
     @classmethod
     def desde_catalogo(cls, catalog: dict[str, Any], corpus: str) -> IdentificadorEquipo:
         return cls(catalog.get("taxonomia") or {}, documentos_a_indexar(catalog, corpus))
+
+    def sugerencias(self, equipo: dict[str, Any], maximo: int = 8) -> list[str]:
+        """Respuestas posibles al pedido de datos, según lo que falta y lo que hay en el corpus."""
+        faltantes = equipo.get("faltantes") or []
+        clase = equipo.get("clase_equipo")
+        if "modelo" in faltantes and clase:
+            return _orden_natural(self.modelos_por_clase.get(clase, ()))[:maximo]
+        if "equipo" in faltantes or "equipo_ambiguo" in faltantes:
+            candidatas = [c for c in equipo.get("clases_candidatas") or [] if c in self.modelos_por_clase]
+            salida = []
+            for c in candidatas or self.clases_en_corpus:
+                nombre = self._nombres.get(c, c.replace("_", " "))
+                salida += [f"{nombre} {m}" for m in _orden_natural(self.modelos_por_clase[c])]
+            return salida[:maximo]
+        return []
 
     def identificar(self, texto: str) -> Equipo:
         norm = _normalizar(texto)

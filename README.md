@@ -10,6 +10,61 @@ Agente:  causas probables → verificaciones → acciones,
          con citas [doc_id, pág.] al manual y a casos previos similares
 ```
 
+## Cómo probarlo (paso a paso, interfaz web)
+
+Probado en Ubuntu 24.04 con GPU NVIDIA de 8 GB. Hace falta conexión a internet solo para la instalación y unos 10 GB libres en disco (modelo, embeddings y dependencias).
+
+1. **Instalar uv y Ollama** (si no están):
+   ```bash
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   curl -fsSL https://ollama.com/install.sh | sh
+   ```
+2. **Clonar el repositorio e instalar las dependencias:**
+   ```bash
+   git clone https://github.com/Agustinlopezf/AgenteMantenimiento.git
+   cd AgenteMantenimiento
+   uv sync
+   ```
+3. **Bajar el modelo de lenguaje** (~3,3 GB):
+   ```bash
+   ollama pull qwen3.5:4b
+   ```
+4. **Crear la configuración** (ya viene lista para usar el LLM local):
+   ```bash
+   cp .env.example .env
+   ```
+5. **Bajar los manuales públicos de los fabricantes:**
+   ```bash
+   uv run python scripts/descargar_manuales_publicos.py
+   ```
+   El manual de FLEXIM se descarga solo. **Rockwell bloquea las descargas automáticas** (HTTP 403): abrir estos 5 links con el navegador, guardar los PDF en `data/raw/` sin cambiarles el nombre y volver a correr el comando de arriba (los renombra y verifica el sha256):
+   - https://literature.rockwellautomation.com/idc/groups/literature/documents/um/20b-um001_-en-p.pdf
+   - https://literature.rockwellautomation.com/idc/groups/literature/documents/um/20b-um002_-es-p.pdf
+   - https://literature.rockwellautomation.com/idc/groups/literature/documents/rm/pflex-rm001_-en-e.pdf
+   - https://literature.rockwellautomation.com/idc/groups/literature/documents/rm/750-rm002_-en-p.pdf
+   - https://literature.rockwellautomation.com/idc/groups/literature/documents/pm/750-pm001_-en-p.pdf
+6. **Procesar los manuales y armar el índice** (~3 min; la primera vez descarga el modelo de embeddings BGE-M3, ~2,3 GB):
+   ```bash
+   uv run python -m troubleshooting_agent.ingest
+   uv run python -m troubleshooting_agent.retrieval.index
+   ```
+7. **Levantar la interfaz web** y abrir **http://127.0.0.1:8000** en el navegador:
+   ```bash
+   uv run uvicorn troubleshooting_agent.api.app:app
+   ```
+8. **Hacer un diagnóstico completo** (todo con clics, no hace falta conocer los equipos):
+   1. Clic en el primer ejemplo, *"el variador del pozo para por falla F5, sobretensión en el bus"*, y en **Diagnosticar**. Cada paso del agente tarda entre 20 y 60 s.
+   2. El agente pide el modelo, porque hay manuales de varios variadores: clic en **PowerFlex 755** y en **Responder**.
+   3. Revisar el diagnóstico con sus citas (manual en azul, historial en violeta) y, a la derecha, la traza: qué decidió el agente en cada paso y por qué.
+   4. En la propuesta de intervención, clic en el ejemplo de responsable y en **Modificar**; elegir uno de los cambios sugeridos y **Pedir nueva versión**: el agente rehace la propuesta.
+   5. **Aprobar y emitir OT**: se muestra la orden de trabajo simulada (también queda en `artifacts/ordenes/`).
+   6. Opcional: dejar un diagnóstico sin aprobar, cerrar el servidor (Ctrl+C), volver a levantarlo y retomarlo desde la columna *Pendientes*.
+
+Notas:
+- Si no hay GPU u Ollama, poner `USE_REAL_LLM=false` en `.env`: el agente funciona en modo simulado (decide con reglas y lo avisa en pantalla).
+- Correr una sola instancia a la vez (web, CLI o evaluación): el índice local de Qdrant no admite dos procesos abiertos al mismo tiempo. `--pendientes` de la CLI sí se puede usar con la web abierta.
+- Tests: `uv run pytest` (sin red, GPU ni Ollama).
+
 ## Integrantes
 
 - Agustín Antonio López Fredes
@@ -124,7 +179,7 @@ Variables de entorno (en `.env`):
 | `LLM_MODEL` | `qwen3.5:4b` | Modelo de Ollama. Opcional: `qwen3.5:9b` (ver Resultados; con 8 GB de VRAM, usar `EMBEDDING_DEVICE=cpu`). |
 | `EMBEDDING_DEVICE` | `auto` | `auto` (GPU si hay), `cuda` o `cpu`. |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | |
-| `USE_REAL_LLM` | `false` | `false` = provider simulado (sin Ollama). |
+| `USE_REAL_LLM` | `false` (`.env.example`: `true`) | `true` = usa Ollama; `false` = provider simulado (sin Ollama). |
 | `EMBEDDING_MODEL` | `BAAI/bge-m3` | Debe ser el mismo al indexar y al consultar. |
 | `USE_QDRANT` | `true` | `false` = vector store en memoria. |
 | `RERANKER` | (vacío) | Cross-encoder opcional para reordenar los fragmentos de manuales (ej. `BAAI/bge-reranker-v2-m3`). Medido: en este corpus empeora (ver Resultados). `RERANKER_CANDIDATOS` (20) = cuántos reordena. |
@@ -191,7 +246,7 @@ Para usar el LLM real: `USE_REAL_LLM=true` en `.env` y Ollama corriendo con el m
 uv run uvicorn troubleshooting_agent.api.app:app     # → http://127.0.0.1:8000
 ```
 
-Desde el navegador se hace el circuito completo: describir el síntoma, contestar si el agente pide un dato, ver el diagnóstico con sus citas, la fidelidad por afirmación, la evidencia y la traza de decisiones, y aprobar, modificar o rechazar la propuesta indicando el responsable. Si se aprueba, se muestra la orden de trabajo simulada. La columna izquierda lista los diagnósticos pendientes para retomarlos. Usa la misma configuración (`.env`) y el mismo estado que la CLI: un diagnóstico empezado en la web se puede retomar con `--reanudar` y viceversa.
+Desde el navegador se hace el circuito completo: describir el síntoma, contestar si el agente pide un dato, ver el diagnóstico con sus citas, la fidelidad por afirmación, la evidencia y la traza de decisiones, y aprobar, modificar o rechazar la propuesta indicando el responsable. Para quien no conoce los equipos, la página ofrece ejemplos para hacer clic: consultas iniciales, los modelos con manual disponible cuando el agente pide el modelo (salen del catálogo) y textos de ejemplo para el responsable. Si se aprueba, se muestra la orden de trabajo simulada. La columna izquierda lista los diagnósticos pendientes para retomarlos. Usa la misma configuración (`.env`) y el mismo estado que la CLI: un diagnóstico empezado en la web se puede retomar con `--reanudar` y viceversa.
 
 La API también se puede usar sola (documentación interactiva en http://127.0.0.1:8000/docs):
 
