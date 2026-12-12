@@ -941,7 +941,7 @@
       "ruta_origen": "manual-flexim-fluxus-f532wd-ultrasonic-flowmeter-es-10650910.pdf",
       "distribucion": "publico",
       "fuente_publica": {
-        "url": "https://www.emerson.com/documents/automation/manual-flexim-fluxus-f532wd-ultrasonic-flowmeter-es-10650910.pdf",
+        "url": "https://www.emerson.com/is/content/emerson/es/measurement-instrumentation/technical/products/flow-non-intrusive-ultrasonic/documents/doc-flexim-f532wd-manual.pdf",
         "sha256": "16fad05a653356c9a4c0b345b5f7cc912fdb37b5f9aad4f5785fe9018275508e",
         "nota": "sha256 de la versión usada al armar el catálogo; si el fabricante publicó otra revisión, el hash no coincide (el script avisa, no falla)."
       },
